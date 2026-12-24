@@ -19,6 +19,7 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
+    domain: Literal["customer", "dbpilot"] = "customer"
     app_env: Literal["development", "testing", "production"] = "development"
     app_name: str = "adaptive-rag-cs"
     log_level: str = "INFO"

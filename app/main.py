@@ -29,7 +29,7 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Build the container on startup and release it on shutdown."""
-    settings = get_settings()
+    settings = app.state.settings
     configure_logging(settings)
     container = await build_container(settings)
     app.state.container = container
@@ -59,10 +59,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         clear_settings_cache()
     resolved = settings or get_settings()
     app = FastAPI(
-        title="Adaptive-RAG Customer Service",
+        title="DBPilot · Replay"
+        if resolved.domain == "dbpilot"
+        else "Adaptive-RAG Customer Service",
         version="0.1.0",
         lifespan=lifespan,
     )
+    app.state.settings = resolved
     prefix = resolved.api_v1_prefix
     app.include_router(health.router, prefix=prefix)
     app.include_router(chat.router, prefix=prefix)
@@ -123,7 +126,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     # A built frontend is optional for local API-only development. Docker builds it.
     frontend_dist = Path(__file__).resolve().parent.parent / "frontend" / "dist"
-    if frontend_dist.is_dir():
+    if frontend_dist.is_dir() and resolved.domain != "dbpilot":
         app.mount("/", StaticFiles(directory=frontend_dist, html=True), name="frontend")
 
     return app

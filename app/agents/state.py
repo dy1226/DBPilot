@@ -6,6 +6,7 @@ from app.core.enums import QueryComplexity, RetrievalStrategy
 from app.schemas.agent import AgentPlan, ComplexityResult, IntentResult, ToolResult
 from app.schemas.chat import ActionProposal, ChatMessage
 from app.schemas.common import LatencyBreakdown, TokenUsage
+from app.schemas.diagnosis import Diagnosis, Observation, ReplayId
 from app.schemas.retrieval import Citation, RetrievedChunk
 
 
@@ -16,6 +17,10 @@ class AgentState(TypedDict, total=False):
     so the graph cannot silently blow the 128k budget.
     """
 
+    component: str
+    replay_id: ReplayId
+    observations: list[Observation]
+    diagnosis: Diagnosis
     trace_id: str
     session_id: str
     user_id: str

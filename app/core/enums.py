@@ -10,6 +10,10 @@ class AppEnv(str, Enum):
 
 
 class IntentLabel(str, Enum):
+    FAULT_DIAGNOSIS = "fault_diagnosis"
+    CLARIFICATION = "clarification"
+    KNOWLEDGE_QA = "knowledge_qa"
+    OPERATION_REQUEST = "operation_request"
     GREETING = "greeting"
     CHITCHAT = "chitchat"
     FAQ_POLICY = "faq_policy"

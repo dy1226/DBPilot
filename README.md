@@ -1,5 +1,43 @@
 
 
+# DBPilot · MySQL 与 Redis 诊断助手
+
+当前为 M1 本地只读回放版。基于 [Adaptive-RAG](https://github.com/JEen-wang/Adaptive-rag) 开发，沿用 [MIT 许可证](LICENSE)。参见 [改造方案](docs/DBPilot-plan.md) 和 [回放数据](datasets/dbpilot/scenarios/replays.json)。
+
+在仓库根目录运行以下命令。第一条安装开发依赖，第二条通过本地 FastAPI 测试客户端演示四组诊断，无需密钥、显卡或数据库服务。
+
+~~~powershell
+uv sync --frozen --extra dev --python 3.12
+uv run --no-sync python -X utf8 -m scripts.dbpilot_demo
+~~~
+
+启动独立 API 后打开 [交互文档](http://127.0.0.1:8000/docs)。未设置 DOMAIN 时保留原版客服模式。回放版不挂载原客服前端。
+
+~~~powershell
+$env:DOMAIN="dbpilot"
+$env:DATABASE_URL="sqlite+aiosqlite:///./data/local/dbpilot.db"
+uv run --no-sync uvicorn app.asgi:app --host 127.0.0.1 --port 8000
+~~~
+
+向 POST /api/v1/chat 或 /api/v1/chat/stream 发送以下 JSON。
+
+~~~json
+{"message":"订单服务拿数据库连接超时，帮我分析原因","replay_id":"B"}
+~~~
+
+| replay_id | 问题 | 预期判断 |
+|---|---|---|
+| A | 同上 | 实例连接上限 |
+| B | 同上 | 应用池等待 |
+| C | 同上 | 缺少窗口与池数据，拒绝归因 |
+| D | Redis 缓存命中率下降，为什么？ | 淘汰可能影响命中率 |
+
+可单独询问「什么是连接池等待？」查看手册引用。诊断请求须提供匹配的回放编号。当前使用规则路由、BM25 与哈希向量融合、词项重排和固定只读工具，未接入真实指标或微调模型。模拟指标中的 delta 是同一启动周期内预计算的窗口增量。服务仅供本地测试，未实现生产鉴权。
+
+---
+
+## 以下为上游客服项目说明，指标不代表 DBPilot
+
 <h1 align="center">Adaptive RAG · 电商客服工作流</h1>
 
 <p align="center"><strong>针对基于 FAQ 的传统客服系统长尾问题命中率极低，人工介入成本高的问题和常规 RAG 多跳推理能力差，幻觉问题严重的痛点设计并实现了基于 Adaptive-RAG 的多智能体电商客服系统。</strong></p>

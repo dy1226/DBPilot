@@ -93,8 +93,24 @@ async def build_retrieval(settings: Settings, redis):
 
 async def build_container(settings: Settings, seed: bool = False) -> AppContainer:
     """Compose runtime services from independently testable infrastructure builders."""
+    replay = settings.domain == "dbpilot"
+    if replay:
+        settings = settings.model_copy(
+            update={
+                "knowledge_dir": "corpus/dbpilot/sop",
+                "qdrant_url": "",
+                "redis_url": "",
+                "local_embedding_enabled": False,
+                "cross_encoder_enabled": False,
+                "embedding_base_url": "",
+                "unstructured_enabled": False,
+                "mcp_enabled": False,
+            }
+        )
     llm: LLMProvider = (
-        DeepSeekProvider(settings) if settings.llm_configured else OfflineLLMProvider()
+        DeepSeekProvider(settings)
+        if settings.llm_configured and not replay
+        else OfflineLLMProvider()
     )
     engine, session_factory, redis = await build_infrastructure(settings)
     rate_limiter = (
@@ -103,7 +119,14 @@ async def build_container(settings: Settings, seed: bool = False) -> AppContaine
         else InMemoryRateLimiter(limit=settings.rate_limit_per_minute)
     )
     retriever, reranker, store = await build_retrieval(settings, redis)
-    registry = build_tool_registry(retriever)
+    if replay:
+        from app.tools.dbpilot import load_replays, replay_registry
+
+        cases = load_replays()
+        registry = replay_registry(cases)
+    else:
+        cases = None
+        registry = build_tool_registry(retriever)
     if settings.mcp_enabled:
         specs = list(LOCAL_CATALOG)
         if settings.mcp_remote_url:
@@ -124,8 +147,9 @@ async def build_container(settings: Settings, seed: bool = False) -> AppContaine
         session_factory=session_factory,
         rate_limiter=rate_limiter,
         registry=registry,
+        replays=cases,
     )
-    if seed:
+    if seed and not replay:
         async with session_factory() as session:
             await seed_demo_data(session)
             await session.commit()
@@ -134,7 +158,7 @@ async def build_container(settings: Settings, seed: bool = False) -> AppContaine
         "sqlite" if settings.use_sqlite else "postgresql",
         "redis" if redis is not None else "memory",
         type(store).__name__,
-        "deepseek" if settings.llm_configured else "offline",
+        "deepseek" if settings.llm_configured and not replay else "offline",
         settings.local_embedding_configured,
         settings.cross_encoder_configured,
     )

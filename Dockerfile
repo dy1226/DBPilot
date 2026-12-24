@@ -23,6 +23,8 @@ WORKDIR /app
 COPY pyproject.toml README.md /app/
 COPY app /app/app
 COPY knowledge /app/knowledge
+COPY corpus/dbpilot/sop /app/corpus/dbpilot/sop
+COPY datasets/dbpilot/scenarios /app/datasets/dbpilot/scenarios
 COPY --from=frontend /web/dist /app/frontend/dist
 RUN pip install --upgrade pip && if [ "$INSTALL_RERANK" = "true" ]; then pip install ".[rerank]"; else pip install "."; fi \
     && mkdir -p /app/data/local \

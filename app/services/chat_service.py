@@ -25,6 +25,7 @@ from app.retrieval.hybrid import HybridRetriever
 from app.retrieval.reranker import DocumentReranker
 from app.schemas.chat import ActionProposal, ChatRequest, ChatResponse
 from app.schemas.common import LatencyBreakdown, TokenUsage
+from app.schemas.diagnosis import ReplayId, Scenario
 from app.tools.factory import build_tool_registry
 from app.tools.registry import ToolRegistry
 
@@ -50,6 +51,7 @@ class ChatService:
         session_factory: async_sessionmaker[AsyncSession],
         rate_limiter: RateLimiter,
         registry: ToolRegistry | None = None,
+        replays: dict[ReplayId, Scenario] | None = None,
     ) -> None:
         self._settings = settings
         self._llm = llm
@@ -59,13 +61,18 @@ class ChatService:
         self._rate_limiter = rate_limiter
         self.registry = registry or build_tool_registry(retriever)
         self._pending_actions: dict[str, PendingConfirmation] = {}
-        self._graph = build_graph(
-            llm=llm,
-            settings=settings,
-            retriever=retriever,
-            reranker=reranker,
-            registry=self.registry,
-        )
+        if replays is not None:
+            from app.agents.dbpilot.graph import build_dbpilot_graph
+
+            self._graph = build_dbpilot_graph(retriever, reranker, self.registry, replays)
+        else:
+            self._graph = build_graph(
+                llm=llm,
+                settings=settings,
+                retriever=retriever,
+                reranker=reranker,
+                registry=self.registry,
+            )
 
     async def chat(self, request: ChatRequest, *, trace_id: str) -> ChatResponse:
         await self._enforce_rate_limit(request.user_id)
@@ -174,6 +181,7 @@ class ChatService:
             "session_id": session_id,
             "user_id": request.user_id,
             "user_query": request.message,
+            **({"replay_id": request.replay_id} if request.replay_id else {}),
             "messages": history,
             "summary": "",
             "retrieved_chunks": [],
@@ -255,6 +263,7 @@ class ChatService:
         intent = result.get("intent")
         return ChatResponse(
             answer=answer,
+            diagnosis=result.get("diagnosis"),
             session_id=session_id,
             trace_id=trace_id,
             intent=intent.label if intent else None,

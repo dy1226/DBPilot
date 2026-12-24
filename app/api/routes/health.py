@@ -88,6 +88,9 @@ async def capabilities(
         if container.settings.embedding_configured or container.settings.local_embedding_configured
         else "bm25"
     )
+    if container.settings.domain == "dbpilot":
+        llm = "offline"
+        retriever = "bm25+hash"
     degraded = any(
         value in {"offline", "memory", "none", "lexical", "bm25"}
         for value in (llm, cache, vector_store, reranker, retriever)

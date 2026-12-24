@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 
 from app.core.enums import IntentLabel, QueryComplexity, RetrievalStrategy, ToolRisk
 from app.schemas.common import LatencyBreakdown, TokenUsage
+from app.schemas.diagnosis import Diagnosis, ReplayId
 from app.schemas.retrieval import Citation
 
 
@@ -19,6 +20,7 @@ class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=4000)
     session_id: str | None = Field(default=None, max_length=64)
     user_id: str = Field(default="anonymous", min_length=1, max_length=64)
+    replay_id: ReplayId | None = None
     stream: bool = False
     confirm_action_id: str | None = None
     idempotency_key: str | None = Field(default=None, max_length=128)
@@ -33,6 +35,7 @@ class ActionProposal(BaseModel):
 
 
 class ChatResponse(BaseModel):
+    diagnosis: Diagnosis | None = None
     answer: str
     session_id: str
     trace_id: str
