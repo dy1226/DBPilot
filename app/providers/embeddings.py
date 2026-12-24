@@ -131,7 +131,7 @@ class BgeM3EmbeddingProvider:
         from sentence_transformers import SentenceTransformer
 
         model_id = self._settings.local_embedding_model
-        return SentenceTransformer(model_id, device=device, trust_remote_code=True)
+        return SentenceTransformer(model_id, device=device, trust_remote_code=False)
 
     async def ping(self) -> bool:
         try:

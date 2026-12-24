@@ -3,6 +3,9 @@
 import os
 
 os.environ["APP_ENV"] = "testing"
+os.environ["DOMAIN"] = "customer"
+os.environ["DBPILOT_BACKEND"] = "offline"
+os.environ["DBPILOT_QDRANT_URL"] = ""
 os.environ["DEEPSEEK_API_KEY"] = ""
 os.environ["CROSS_ENCODER_FORCE"] = "false"
 os.environ["LOCAL_EMBEDDING_FORCE"] = "false"

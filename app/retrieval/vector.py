@@ -63,18 +63,44 @@ class InMemoryVectorStore:
 
 
 class QdrantVectorStore:
-    def __init__(self, url: str, collection: str, dim: int) -> None:
+    def __init__(
+        self,
+        url: str,
+        collection: str,
+        dim: int,
+        *,
+        filters: dict[str, str] | None = None,
+        client=None,
+    ) -> None:
         self._url = url
         self._collection = collection
         self._dim = dim
-        self._client = None
+        self._client = client
+        self._filters = filters or {}
 
     def _ensure_client(self):
         if self._client is None:
             from qdrant_client import QdrantClient
 
-            self._client = QdrantClient(url=self._url, timeout=5.0)
+            self._client = (
+                QdrantClient(":memory:")
+                if self._url == ":memory:"
+                else QdrantClient(url=self._url, timeout=5.0)
+            )
         return self._client
+
+    def scoped(self, **filters: str) -> QdrantVectorStore:
+        return QdrantVectorStore(
+            self._url,
+            self._collection,
+            self._dim,
+            filters={**self._filters, **filters},
+            client=self._ensure_client(),
+        )
+
+    def close(self) -> None:
+        if self._client is not None:
+            self._client.close()
 
     def ensure_collection(self) -> None:
         from qdrant_client.models import Distance, VectorParams
@@ -104,6 +130,7 @@ class QdrantVectorStore:
                     "section": record.chunk.section,
                     "chunk_index": record.chunk.chunk_index,
                     "policy_version": record.chunk.policy_version,
+                    "metadata": record.chunk.metadata,
                     "source": record.chunk.metadata.get("source", "knowledge"),
                 },
             )
@@ -122,7 +149,20 @@ class QdrantVectorStore:
     def search(self, query_vector: list[float], *, top_k: int) -> list[RetrievedChunk]:
         try:
             client = self._ensure_client()
+            from qdrant_client.models import FieldCondition, Filter, MatchValue
+
+            where = (
+                Filter(
+                    must=[
+                        FieldCondition(key="metadata." + field, match=MatchValue(value=value))
+                        for field, value in self._filters.items()
+                    ]
+                )
+                if self._filters
+                else None
+            )
             hits = client.search(
+                query_filter=where,
                 collection_name=self._collection,
                 query_vector=query_vector,
                 limit=top_k,
@@ -145,7 +185,8 @@ class QdrantVectorStore:
                     section=payload.get("section"),
                     chunk_index=int(payload.get("chunk_index") or 0),
                     policy_version=str(payload.get("policy_version") or "v1"),
-                    metadata={"source": str(payload.get("source", "qdrant"))},
+                    metadata=payload.get("metadata")
+                    or {"source": str(payload.get("source", "qdrant"))},
                 )
             )
         return results

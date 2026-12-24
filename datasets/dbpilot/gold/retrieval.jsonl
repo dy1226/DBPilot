@@ -1,0 +1,40 @@
+{"id":"q01","query":"ER_CON_COUNT_ERROR 1040 是什么原因？","labels":{"mysql_limit#main":2,"mysql_connections#checks":1}}
+{"id":"q02","query":"Too many connections 消失了，现在连接不多，怎么确认之前被拒过？","labels":{"mysql_limit#main":2,"mysql_connections#stop":1}}
+{"id":"q03","query":"Threads_connected 远大于 Threads_running 代表什么？","labels":{"mysql_threads#main":2,"mysql_pool#main":1}}
+{"id":"q04","query":"MySQL 有大量空闲会话，是否说明慢查询在堆积？","labels":{"mysql_threads#main":2,"mysql_pool#main":1}}
+{"id":"q05","query":"借用连接的 acquire 等待变长，如何确认是否一直没有归还？","labels":{"mysql_pool#main":2,"mysql_hold#case":1}}
+{"id":"q06","query":"数据库连接池等待很多，怎么判断有没有泄漏？","labels":{"mysql_pool#main":2,"mysql_connections#checks":1}}
+{"id":"q07","query":"实例有富余，但应用池排队，该查看哪些指标？","labels":{"mysql_connections#checks":2,"mysql_pool#main":1}}
+{"id":"q08","query":"只有当前连接数快照，缺哪些历史信息？","labels":{"mysql_connections#stop":2,"mysql_limit#main":1}}
+{"id":"q09","query":"为什么滚动发布时偶尔报 1040，发布完就好？","labels":{"mysql_burst#case":2,"mysql_limit#main":1}}
+{"id":"q10","query":"支付接口慢之后出现取连接超时，数据库却很空闲","labels":{"mysql_hold#case":2,"mysql_pool#main":1}}
+{"id":"q11","query":"data_lock_waits 里面哪个事务是被阻塞的？","labels":{"mysql_wait#main":2,"mysql_locks#checks":1}}
+{"id":"q12","query":"能用等待边的数量直接统计持锁事务数量吗？","labels":{"mysql_wait#main":2,"mysql_locks#checks":1}}
+{"id":"q13","query":"ERROR 1205 之后整个事务都自动撤销了吗？","labels":{"mysql_timeout#main":2,"mysql_locks#scope":1}}
+{"id":"q14","query":"innodb_lock_wait_timeout 影响哪种等待？","labels":{"mysql_timeout#main":2,"mysql_locks#scope":1}}
+{"id":"q15","query":"收到 1213 时如何理解牺牲事务？","labels":{"mysql_deadlock#main":2,"mysql_reverse#case":1}}
+{"id":"q16","query":"单向锁等待是否等于死锁？","labels":{"mysql_deadlock#main":2,"mysql_timeout#main":1}}
+{"id":"q17","query":"排查 MySQL 锁问题时怎么按 1205 和 1213 分流？","labels":{"mysql_locks#scope":2,"mysql_deadlock#main":1}}
+{"id":"q18","query":"当前锁等待表没有记录，能证明刚才没有冲突吗？","labels":{"mysql_locks#stop":2,"mysql_wait#main":1}}
+{"id":"q19","query":"Sleep 的会话为什么还能卡住更新？","labels":{"mysql_idle#case":2,"mysql_wait#main":1}}
+{"id":"q20","query":"两批作业更新相同的订单，处理方向相反时经常冲突","labels":{"mysql_reverse#case":2,"mysql_deadlock#main":1}}
+{"id":"q21","query":"volatile-lru 找不到设置过期时间的键时会怎样？","labels":{"redis_evict#main":2,"redis_memory#checks":1}}
+{"id":"q22","query":"maxmemory-policy 配成 noeviction 后写入失败","labels":{"redis_evict#main":2,"redis_memory#checks":1}}
+{"id":"q23","query":"evicted_keys 与 expired_keys 有什么区别？","labels":{"redis_expiry#main":2,"redis_memory#scope":1}}
+{"id":"q24","query":"Redis 重启后统计值比上次小，能否直接算差？","labels":{"redis_expiry#main":2,"redis_hits#main":1}}
+{"id":"q25","query":"如何从 keyspace_hits 和 keyspace_misses 算过去十分钟命中率？","labels":{"redis_hits#main":2,"redis_cold#case":1}}
+{"id":"q26","query":"缓存这段时间无人请求，命中率应该是零吗？","labels":{"redis_hits#main":2,"redis_cold#case":1}}
+{"id":"q27","query":"淘汰数和过期数都上涨了，分别应该检查什么？","labels":{"redis_memory#checks":2,"redis_expiry#main":1}}
+{"id":"q28","query":"能靠累计淘汰量推断今天的命中率骤降吗？","labels":{"redis_memory#stop":2,"redis_expiry#main":1}}
+{"id":"q29","query":"每天整点回源飙高，缓存还有很多空间","labels":{"redis_ttl#case":2,"redis_expiry#main":1}}
+{"id":"q30","query":"Redis 刚扩分片后缓存效果变差，随后自己恢复","labels":{"redis_cold#case":2,"redis_hits#main":1}}
+{"id":"q31","query":"SLOWLOG GET 的耗时单位是什么，包含网络吗？","labels":{"redis_slow#main":2,"redis_latency#scope":1}}
+{"id":"q32","query":"Redis 慢日志为空，需要核查什么配置？","labels":{"redis_slow#main":2,"redis_latency#checks":1}}
+{"id":"q33","query":"latest_fork_usec 是过去一小时的峰值吗？","labels":{"redis_fork#main":2,"redis_snapshot#case":1}}
+{"id":"q34","query":"AOF 重写期间偶发卡顿，怎么确认创建子进程的开销？","labels":{"redis_fork#main":2,"redis_snapshot#case":1}}
+{"id":"q35","query":"服务器执行很快，但应用拿到大响应很慢","labels":{"redis_network#main":2,"redis_crosszone#case":1}}
+{"id":"q36","query":"Redis 客户端串行调用很多次为何变慢？","labels":{"redis_network#main":2,"redis_latency#scope":1}}
+{"id":"q37","query":"比较客户端 P99 和 Redis 慢查询日志前需要对齐什么？","labels":{"redis_latency#scope":2,"redis_slow#main":1}}
+{"id":"q38","query":"慢日志没有记录也没有同期监控，应当如何表述根因？","labels":{"redis_latency#stop":2,"redis_slow#main":1}}
+{"id":"q39","query":"每次 RDB 开始保存时都会短暂抖动，有没有类似案例？","labels":{"redis_snapshot#case":2,"redis_fork#main":1}}
+{"id":"q40","query":"迁移应用机房后同机访问正常，远端变得很慢","labels":{"redis_crosszone#case":2,"redis_network#main":1}}

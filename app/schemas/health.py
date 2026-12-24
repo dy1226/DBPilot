@@ -30,3 +30,4 @@ class CapabilitiesResponse(BaseModel):
     reranker: str
     llm: str
     degraded: bool
+    index_version: str | None = None

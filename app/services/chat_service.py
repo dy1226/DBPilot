@@ -63,6 +63,9 @@ class ChatService:
         self._pending_actions: dict[str, PendingConfirmation] = {}
         if replays is not None:
             from app.agents.dbpilot.graph import build_dbpilot_graph
+            from app.retrieval.dbpilot import PilotRetriever
+
+            assert isinstance(retriever, PilotRetriever)
 
             self._graph = build_dbpilot_graph(retriever, reranker, self.registry, replays)
         else:

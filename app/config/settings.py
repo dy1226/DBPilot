@@ -20,6 +20,10 @@ class Settings(BaseSettings):
     )
 
     domain: Literal["customer", "dbpilot"] = "customer"
+    dbpilot_backend: Literal["offline", "bge"] = "offline"
+    dbpilot_qdrant_url: str = ""
+    dbpilot_index_dir: str = "data/local/dbpilot-index"
+    dbpilot_corpus_dir: str = "corpus/dbpilot"
     app_env: Literal["development", "testing", "production"] = "development"
     app_name: str = "adaptive-rag-cs"
     log_level: str = "INFO"

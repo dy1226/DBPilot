@@ -38,6 +38,7 @@ class AppContainer:
         retriever: HybridRetriever,
         redis=None,
         vector_store=None,
+        reranker: DocumentReranker | None = None,
     ) -> None:
         self.settings = settings
         self.llm = llm
@@ -47,6 +48,7 @@ class AppContainer:
         self.retriever = retriever
         self.redis = redis
         self.vector_store = vector_store
+        self.reranker = reranker
 
     async def aclose(self) -> None:
         closer = getattr(self.llm, "aclose", None)
@@ -56,6 +58,9 @@ class AppContainer:
             closer = getattr(self.redis, "aclose", None)
             if closer:
                 await closer()
+        closer = getattr(self.vector_store, "close", None)
+        if closer:
+            closer()
         await self.engine.dispose()
 
 
@@ -70,6 +75,10 @@ async def build_infrastructure(settings: Settings):
 
 async def build_retrieval(settings: Settings, redis):
     """Build the knowledge ingestion and hybrid retrieval components."""
+    if settings.domain == "dbpilot":
+        from app.retrieval.dbpilot import build_pilot
+
+        return await build_pilot(settings)
     embedder = build_embedding_provider(settings)
     cache = (
         RedisRetrievalCache(redis, ttl_seconds=settings.retrieval_cache_ttl_seconds)
@@ -97,11 +106,10 @@ async def build_container(settings: Settings, seed: bool = False) -> AppContaine
     if replay:
         settings = settings.model_copy(
             update={
-                "knowledge_dir": "corpus/dbpilot/sop",
                 "qdrant_url": "",
                 "redis_url": "",
-                "local_embedding_enabled": False,
-                "cross_encoder_enabled": False,
+                "local_embedding_enabled": settings.dbpilot_backend == "bge",
+                "cross_encoder_enabled": settings.dbpilot_backend == "bge",
                 "embedding_base_url": "",
                 "unstructured_enabled": False,
                 "mcp_enabled": False,
@@ -171,4 +179,5 @@ async def build_container(settings: Settings, seed: bool = False) -> AppContaine
         retriever=retriever,
         redis=redis,
         vector_store=store,
+        reranker=reranker,
     )

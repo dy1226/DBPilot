@@ -76,7 +76,7 @@ async def capabilities(
     container: AppContainer = Depends(get_container),
 ) -> CapabilitiesResponse:
     """Report the concrete backends selected after startup and fallbacks."""
-    reranker_provider = getattr(container.chat_service, "_reranker", None)
+    reranker_provider = container.reranker
     provider = getattr(reranker_provider, "_provider", None)
     reranker = getattr(provider, "backend", "unknown")
     llm = "deepseek" if container.settings.llm_configured else "offline"
@@ -90,12 +90,13 @@ async def capabilities(
     )
     if container.settings.domain == "dbpilot":
         llm = "offline"
-        retriever = "bm25+hash"
+        retriever = "bm25+" + getattr(container.retriever, "model", "unknown")
     degraded = any(
         value in {"offline", "memory", "none", "lexical", "bm25"}
         for value in (llm, cache, vector_store, reranker, retriever)
     )
     return CapabilitiesResponse(
+        index_version=getattr(container.retriever, "version", None),
         database="sqlite" if container.settings.use_sqlite else "postgresql",
         cache=cache,
         vector_store=vector_store,

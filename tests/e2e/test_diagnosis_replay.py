@@ -13,8 +13,13 @@ REDIS = "Redis 缓存命中率下降，为什么？"
 
 
 @pytest.fixture(scope="module")
-def client():
-    settings = Settings(domain="dbpilot", database_url="sqlite+aiosqlite:///:memory:")
+def client(tmp_path_factory):
+    settings = Settings(
+        domain="dbpilot",
+        dbpilot_backend="offline",
+        dbpilot_index_dir=str(tmp_path_factory.mktemp("index")),
+        database_url="sqlite+aiosqlite:///:memory:",
+    )
     # sse-starlette 2.x shares this event across independent TestClient loops.
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(AppStatus, "should_exit_event", None)
@@ -57,6 +62,29 @@ def test_replays(client, case, cause):
 def test_no_actions(client, message):
     result = client.post(URL, json={"message": message, "replay_id": "A"}).json()
     assert result["refused"] and not result["diagnosis"] and not result["pending_action"]
+
+
+def test_knowledge_search_and_citations(client):
+    path = "/api/v1/knowledge/search"
+    result = client.post(
+        path, json={"query": "死锁 1213", "component": "mysql", "kind": "card", "top_k": 2}
+    ).json()
+    assert len(result["results"]) == 2
+    raw = client.post(path, json={"query": "1205", "component": "mysql", "rerank": False}).json()
+    assert raw["results"] and all(hit["source"] == "rrf" for hit in raw["results"])
+    for hit in result["results"]:
+        assert hit["metadata"]["kind"] == "card" and hit["metadata"]["component"] == "mysql"
+        assert hit["metadata"]["index_version"] == result["index_version"]
+    assert (
+        client.post(
+            path, json={"query": "排查", "component": "mysql", "scope": "private"}
+        ).status_code
+        == 422
+    )
+    answer = client.post(URL, json={"message": "MySQL 死锁 1213 是什么？"}).json()
+    assert answer["intent"] == "knowledge_qa"
+    assert answer["citations"][0]["evidence_id"] == "mysql_deadlock#main"
+    assert answer["citations"][0]["index_version"] == result["index_version"]
 
 
 def test_scope(client):

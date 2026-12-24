@@ -23,12 +23,21 @@ def tokenize(text: str) -> list[str]:
     if not text:
         return []
     if jieba is not None:
-        return [token for token in jieba.lcut(text) if token.strip() and not token.isspace()]
-    tokens: list[str] = []
+        tokens = [token for token in jieba.lcut(text) if token.strip() and not token.isspace()]
+        return _with_identifiers(text, tokens)
+    tokens = []
     for block in _HAN.findall(text):
         if len(block) == 1:
             tokens.append(block)
         else:
             tokens.extend(block[i : i + 2] for i in range(len(block) - 1))
     tokens.extend(_WORD.findall(text))
+    return _with_identifiers(text, tokens)
+
+
+def _with_identifiers(text: str, tokens: list[str]) -> list[str]:
+    """Keep complete error symbols, parameters and numeric codes alongside jieba terms."""
+    for term in re.findall(r"[a-z0-9]+(?:[_.-][a-z0-9]+)+|[0-9]{3,}", text):
+        if term not in tokens:
+            tokens.append(term)
     return tokens

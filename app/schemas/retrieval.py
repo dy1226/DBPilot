@@ -21,6 +21,10 @@ class RetrievedChunk(BaseModel):
 
 
 class Citation(BaseModel):
+    evidence_id: str | None = None
+    index_version: str | None = None
+    revision: str | None = None
+    reference: str | None = None
     document_id: str
     title: str
     chunk_id: str

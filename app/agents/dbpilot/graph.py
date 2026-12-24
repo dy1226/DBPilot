@@ -9,7 +9,7 @@ from app.agents.dbpilot.evidence import evaluate
 from app.agents.state import AgentState
 from app.core.enums import IntentLabel, RetrievalStrategy
 from app.core.exceptions import RetrievalError, ToolExecutionError
-from app.retrieval.hybrid import HybridRetriever
+from app.retrieval.dbpilot import PilotRetriever
 from app.retrieval.reranker import DocumentReranker
 from app.schemas.agent import IntentResult
 from app.schemas.diagnosis import Observation, ReplayId, Scenario
@@ -26,8 +26,18 @@ WRITE = re.compile(
 
 def classify(state: AgentState) -> dict:
     q = state["user_query"].lower()
-    mysql = bool(re.search("mysql|连接池|数据库连接|拿连接|1040|too many connections", q))
-    redis = bool(re.search("redis|缓存|淘汰|evicted_keys", q))
+    mysql = bool(
+        re.search(
+            "mysql|连接池|数据库连接|拿连接|1040|too many connections|1213|1205|锁等待|死锁|data_lock|innodb|threads_connected|threads_running|max_connections|er_con_count_error",
+            q,
+        )
+    )
+    redis = bool(
+        re.search(
+            "redis|缓存|淘汰|evicted_keys|expired_keys|keyspace_|slowlog|maxmemory|latest_fork|慢日志",
+            q,
+        )
+    )
     component = "mysql" if mysql else "redis"
     label = IntentLabel.FAULT_DIAGNOSIS
     strategy = RetrievalStrategy.AGENT
@@ -44,15 +54,24 @@ def classify(state: AgentState) -> dict:
         label = IntentLabel.CLARIFICATION
         strategy = RetrievalStrategy.DIRECT
         answer = "请先选择 MySQL 连接或 Redis 缓存中的一个问题。"
+    elif re.search(
+        "案例|类似故障|排查步骤|什么是|是什么|原理|如何区分|怎么区分|如何排查|怎么排查|含义|区别|怎么计算|如何计算|如何判断|为什么会|怎么看|解释",
+        q,
+    ) or re.search(
+        "1213|1205|锁等待|死锁|data_lock|innodb|slowlog|慢日志|延迟|latest_fork|threads_|keyspace_|maxmemory|expired_keys",
+        q,
+    ):
+        label = IntentLabel.KNOWLEDGE_QA
+        strategy = RetrievalStrategy.SINGLE
     elif not re.search(
-        "连接|1040|too many connections" if mysql else "缓存|淘汰|命中率|evicted_keys", q
+        "连接|1040|too many connections|er_con_count_error"
+        if mysql
+        else "缓存|淘汰|命中率|evicted_keys",
+        q,
     ):
         label = IntentLabel.OUT_OF_SCOPE
         strategy = RetrievalStrategy.REFUSE
         answer = "这项诊断暂未支持。请询问 MySQL 连接或 Redis 缓存淘汰。"
-    elif re.search("什么是|是什么|原理|如何区分|怎么区分|如何排查|怎么排查", q):
-        label = IntentLabel.KNOWLEDGE_QA
-        strategy = RetrievalStrategy.SINGLE
     return {
         "intent": IntentResult(label=label, confidence=1, prompt_version="rules-v1"),
         "component": component,
@@ -63,7 +82,7 @@ def classify(state: AgentState) -> dict:
 
 
 def build_dbpilot_graph(
-    retriever: HybridRetriever,
+    retriever: PilotRetriever,
     reranker: DocumentReranker,
     registry: ToolRegistry,
     cases: dict[ReplayId, Scenario],
@@ -84,15 +103,32 @@ def build_dbpilot_graph(
         component = state["component"]
         query = f"{component} {state['user_query']}"
         try:
-            hits = await retriever.retrieve(query, top_k=8)
+            diagnosis = state["strategy"] == RetrievalStrategy.AGENT
+            kind = "all"
+            if diagnosis:
+                kind = "sop"
+            elif re.search("是什么|什么是|解释|含义|原理", query):
+                kind = "card"
+            elif re.search("案例|类似故障", query):
+                kind = "incident"
+            elif re.search("怎么排查|如何排查|排查步骤", query):
+                kind = "sop"
+            partition = retriever.partitions[component, kind]
+            hits = await partition.retrieve(query, top_k=20)
         except RetrievalError:
             hits = []
-        scoped = [c for c in hits if c.document_id.startswith(component + "_")]
-        chunks = await reranker.rerank(query, scoped, top_n=1)
+        if diagnosis:
+            guide = "mysql_connections" if component == "mysql" else "redis_memory"
+            hits = [c for c in hits if c.document_id == guide]
+        chunks = await reranker.rerank(query, hits, top_n=3 if diagnosis else 1)
         citations = [
             Citation(
                 document_id=c.document_id,
-                title=c.section or c.title,
+                title=c.title,
+                evidence_id=c.metadata["evidence_id"],
+                index_version=c.metadata["index_version"],
+                reference=c.metadata["reference"],
+                revision=c.policy_version,
                 chunk_id=c.chunk_id,
                 section=c.section,
             )

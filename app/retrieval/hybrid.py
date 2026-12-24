@@ -55,6 +55,8 @@ class HybridRetriever:
             dense_error = exc
             logger.exception("vector_search_failed")
         if not lexical and not dense:
+            if lexical_error is None and dense_error is None:
+                return []
             raise RetrievalError("both lexical and dense retrievers failed") from (
                 dense_error or lexical_error
             )

@@ -1,0 +1,3 @@
+# InnoDB 等待关系与阻塞方
+
+performance_schema.data_lock_waits 给出正在等待的锁请求与阻塞它的锁之间的关系。REQUESTING_ENGINE_TRANSACTION_ID 是等待事务，BLOCKING_ENGINE_TRANSACTION_ID 是阻塞事务。一条请求可能有多个阻塞方。对照 data_locks 看表和索引，不能只数行数当作阻塞事务数。

@@ -70,6 +70,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(health.router, prefix=prefix)
     app.include_router(chat.router, prefix=prefix)
     app.include_router(admin.router, prefix=prefix)
+    if resolved.domain == "dbpilot":
+        from app.api.routes import knowledge
+
+        app.include_router(knowledge.router, prefix=prefix)
 
     @app.middleware("http")
     async def request_context(request: Request, call_next):

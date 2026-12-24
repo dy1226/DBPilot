@@ -2,12 +2,12 @@
 
 # DBPilot · MySQL 与 Redis 诊断助手
 
-当前为 M1 本地只读回放版。基于 [Adaptive-RAG](https://github.com/JEen-wang/Adaptive-rag) 开发，沿用 [MIT 许可证](LICENSE)。参见 [改造方案](docs/DBPilot-plan.md) 和 [回放数据](datasets/dbpilot/scenarios/replays.json)。
+当前为 M2 版，支持本地只读回放、知识检索、增量索引和 BGE 评测。基于 [Adaptive-RAG](https://github.com/JEen-wang/Adaptive-rag) 开发，沿用 [MIT 许可证](LICENSE)。参见 [改造方案](docs/DBPilot-plan.md) 和 [回放数据](datasets/dbpilot/scenarios/replays.json)。
 
 在仓库根目录运行以下命令。第一条安装开发依赖，第二条通过本地 FastAPI 测试客户端演示四组诊断，无需密钥、显卡或数据库服务。
 
 ~~~powershell
-uv sync --frozen --extra dev --python 3.12
+uv sync --frozen --extra dev --inexact --python 3.12
 uv run --no-sync python -X utf8 -m scripts.dbpilot_demo
 ~~~
 
@@ -32,9 +32,26 @@ uv run --no-sync uvicorn app.asgi:app --host 127.0.0.1 --port 8000
 | C | 同上 | 缺少窗口与池数据，拒绝归因 |
 | D | Redis 缓存命中率下降，为什么？ | 淘汰可能影响命中率 |
 
-可单独询问「什么是连接池等待？」查看手册引用。诊断请求须提供匹配的回放编号。当前使用规则路由、BM25 与哈希向量融合、词项重排和固定只读工具，未接入真实指标或微调模型。模拟指标中的 delta 是同一启动周期内预计算的窗口增量。服务仅供本地测试，未实现生产鉴权。
+可单独询问「什么是连接池等待？」查看手册引用。诊断请求须提供匹配的回放编号。默认使用规则路由、BM25 与哈希向量融合、词项重排和固定只读工具。可选 BGE 向量和交叉编码器，尚未接入真实运行指标或领域微调模型。模拟指标中的 delta 是同一启动周期内预计算的窗口增量。服务仅供本地测试，未实现生产鉴权。
 
 ---
+
+## M2 知识检索
+
+[运行和评测说明](docs/DBPilot-M2.md) · [语料清单](corpus/dbpilot/manifest.jsonl) · [40 条评测题](datasets/dbpilot/gold/retrieval.jsonl)
+
+在 DBPilot 模式向 POST /api/v1/knowledge/search 发送下列 JSON，可查看带证据 ID 和索引版本的片段。GET /api/v1/capabilities 显示当前后端。示例中的 card 可改成 sop、incident 或 all。
+
+~~~json
+{"component":"mysql","kind":"card","query":"1213 和 1205 有什么区别？","top_k":3}
+~~~
+
+离线构建与对比评测可在仓库根目录运行。
+
+~~~powershell
+uv run --no-sync python -m scripts.dbpilot_index build
+uv run --no-sync python -m eval.dbpilot_runner
+~~~
 
 ## 以下为上游客服项目说明，指标不代表 DBPilot
 
