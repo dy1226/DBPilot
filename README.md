@@ -2,7 +2,7 @@
 
 # DBPilot · MySQL 与 Redis 诊断助手
 
-当前为 M3 版，支持 MySQL 与 Redis 实时采样、只读回放、增量索引和 BGE 评测。基于 [Adaptive-RAG](https://github.com/JEen-wang/Adaptive-rag) 开发，沿用 [MIT 许可证](LICENSE)。参见 [改造方案](docs/DBPilot-plan.md) 和 [回放数据](datasets/dbpilot/scenarios/replays.json)。
+M4 新增 [BGE 精排微调与固定候选对照实验](docs/DBPilot-M4.md)。当前支持 MySQL 与 Redis 实时采样、只读回放、增量索引和 BGE 评测。基于 [Adaptive-RAG](https://github.com/JEen-wang/Adaptive-rag) 开发，沿用 [MIT 许可证](LICENSE)。参见 [改造方案](docs/DBPilot-plan.md) 和 [回放数据](datasets/dbpilot/scenarios/replays.json)。
 
 在仓库根目录运行以下命令。第一条安装开发依赖，第二条通过本地 FastAPI 测试客户端演示四组诊断，无需密钥、显卡或数据库服务。
 
@@ -32,7 +32,7 @@ uv run --no-sync uvicorn app.asgi:app --host 127.0.0.1 --port 8000
 | C | 同上 | 缺少窗口与池数据，拒绝归因 |
 | D | Redis 缓存命中率下降，为什么？ | 淘汰可能影响命中率 |
 
-可单独询问「什么是连接池等待？」查看手册引用。诊断请求须提供匹配的回放编号。默认使用规则路由、BM25 与哈希向量融合、词项重排和固定只读工具。可选 BGE 向量和交叉编码器，回放不使用实时指标，模型尚未做领域微调。模拟指标中的 delta 是同一启动周期内预计算的窗口增量。服务仅供本地测试，未实现生产鉴权。
+可单独询问「什么是连接池等待？」查看手册引用。诊断请求须提供匹配的回放编号。默认使用规则路由、BM25 与哈希向量融合、词项重排和固定只读工具。可选 BGE 向量和交叉编码器，回放不使用实时指标，默认使用原始模型，实验权重需单独启用。模拟指标中的 delta 是同一启动周期内预计算的窗口增量。服务仅供本地测试，未实现生产鉴权。
 
 ---
 

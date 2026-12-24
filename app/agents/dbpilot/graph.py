@@ -27,16 +27,33 @@ WRITE = re.compile(
 )
 
 
+MYSQL_CARD = re.compile(
+    r"aborted_(clients|connects)|created_tmp_|临时表|元数据锁|metadata_locks|host_cache|"
+    r"max_connect_errors|replica_(io|sql)_running|seconds_behind_source|last_(io|sql)_error|relay log"
+)
+REDIS_CARD = re.compile(
+    r"blocked_clients|blpop|used_memory_rss|allocator_frag_ratio|maxclients|rejected_connections|"
+    r"client list|misconf|rdb_last_bgsave_status|master_link_status|master_last_io_seconds_ago|"
+    r"(master|slave)_repl_offset|repl_backlog|psync"
+)
+
+
+def card_topic(query: str) -> bool:
+    return bool(MYSQL_CARD.search(query) or REDIS_CARD.search(query))
+
+
 def classify(state: AgentState) -> dict:
     q = state["user_query"].lower()
     mysql = bool(
-        re.search(
+        MYSQL_CARD.search(q)
+        or re.search(
             "mysql|连接池|数据库连接|拿连接|1040|too many connections|1213|1205|锁等待|死锁|data_lock|innodb|threads_connected|threads_running|max_connections|er_con_count_error",
             q,
         )
     )
     redis = bool(
-        re.search(
+        REDIS_CARD.search(q)
+        or re.search(
             "redis|缓存|淘汰|evicted_keys|expired_keys|keyspace_|slowlog|maxmemory|latest_fork|慢日志",
             q,
         )
@@ -57,12 +74,16 @@ def classify(state: AgentState) -> dict:
         label = IntentLabel.CLARIFICATION
         strategy = RetrievalStrategy.DIRECT
         answer = "请先选择 MySQL 连接或 Redis 缓存中的一个问题。"
-    elif re.search(
-        "案例|类似故障|排查步骤|什么是|是什么|原理|如何区分|怎么区分|如何排查|怎么排查|含义|区别|怎么计算|如何计算|如何判断|为什么会|怎么看|解释",
-        q,
-    ) or re.search(
-        "1213|1205|锁等待|死锁|data_lock|innodb|slowlog|慢日志|延迟|latest_fork|threads_|keyspace_|maxmemory|expired_keys",
-        q,
+    elif (
+        card_topic(q)
+        or re.search(
+            "案例|类似故障|排查步骤|什么是|是什么|原理|如何区分|怎么区分|如何排查|怎么排查|含义|区别|怎么计算|如何计算|如何判断|为什么会|怎么看|解释",
+            q,
+        )
+        or re.search(
+            "1213|1205|锁等待|死锁|data_lock|innodb|slowlog|慢日志|延迟|latest_fork|threads_|keyspace_|maxmemory|expired_keys",
+            q,
+        )
     ):
         label = IntentLabel.KNOWLEDGE_QA
         strategy = RetrievalStrategy.SINGLE
@@ -118,6 +139,9 @@ def build_dbpilot_graph(
                     final_answer="仅支持当前窗口采样，请提供历史监控数据以排查过去的故障。",
                 )
                 result["intent"].label = IntentLabel.CLARIFICATION
+            elif card_topic(query):
+                # No live probes support these cards.
+                return result
             elif result["strategy"] == RetrievalStrategy.AGENT or not re.search(
                 "什么是|是什么|原理|怎么排查|如何排查|案例|区别|含义", query
             ):
@@ -154,7 +178,7 @@ def build_dbpilot_graph(
             kind = "all"
             if diagnosis:
                 kind = "sop"
-            elif re.search("是什么|什么是|解释|含义|原理", query):
+            elif card_topic(query.lower()) or re.search("是什么|什么是|解释|含义|原理", query):
                 kind = "card"
             elif re.search("案例|类似故障", query):
                 kind = "incident"

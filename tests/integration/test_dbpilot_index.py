@@ -21,8 +21,8 @@ def corpus(tmp_path):
 
 def test_gold_is_separate_and_resolvable():
     chunks = read_corpus(ROOT)
-    assert len({c.document_id for c in chunks}) == 24
-    assert len(chunks) == 32
+    assert len({c.document_id for c in chunks}) == 40
+    assert len(chunks) == 48
     valid = {c.metadata["evidence_id"] for c in chunks}
     questions = [json.loads(row) for row in GOLD.read_text(encoding="utf8").splitlines()]
     assert len(set(q["query"] for q in questions)) == 40
@@ -49,7 +49,7 @@ def test_identifier(text):
 async def test_updates_delete_rollback_and_pinned_reader(corpus, tmp_path):
     index = Index(tmp_path / "idx", "fixture", HashEmbeddingProvider(64))
     old, count = await index.build(corpus)
-    assert count == 32
+    assert count == 48
     original = PilotRetriever(old, index.embedder, 60)
     same, count = await index.build(corpus)
     assert count == 0 and same.version == old.version
@@ -70,8 +70,8 @@ async def test_updates_delete_rollback_and_pinned_reader(corpus, tmp_path):
     assert new.version == latest.version
     for search, expected in [(original, True), (new, False)]:
         for hits in (
-            search.lexical.search("连接池", top_k=40),
-            await search.dense.search("连接池", top_k=40),
+            search.lexical.search("连接池", top_k=len(old.chunks)),
+            await search.dense.search("连接池", top_k=len(old.chunks)),
         ):
             assert any(c.document_id == "mysql_pool" for c in hits) == expected
     index.activate(old.version)
@@ -126,8 +126,8 @@ async def test_qdrant_roundtrip_and_filters(tmp_path):
     try:
         rows = await search.partitions["redis", "incident"].retrieve("MySQL 1213", top_k=32)
         assert len(rows) == 4
-        dense = await search.dense.search("Redis", top_k=32)
-        assert len(dense) == 32
+        dense = await search.dense.search("Redis", top_k=48)
+        assert len(dense) == 48
         for hit in dense:
             assert hit.metadata["evidence_id"] and hit.metadata["index_version"] == snap.version
         assert all(
