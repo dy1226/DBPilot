@@ -44,6 +44,10 @@ rerank = [
 docs = [
     "unstructured[md,pdf,docx,pptx]>=0.16.0,<1",
 ]
+live = [
+    "aiomysql>=0.2,<0.4",
+    "cryptography>=44",
+]
 
 [project.scripts]
 adaptive-rag-cli = "app.cli:main"

@@ -5,6 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel, NonNegativeInt
 
+TargetId = Literal["orders-lab", "cache-lab"]
 ReplayId = Literal["A", "B", "C", "D"]
 
 
@@ -18,18 +19,31 @@ class Scenario(BaseModel):
 
 class Observation(BaseModel):
     tool: str
-    status: Literal["ok", "unavailable"]
+    status: Literal["ok", "unavailable", "stale", "denied", "empty"]
+    sampled_at: datetime | None = None
+    policy: str | None = None
     values: dict[str, NonNegativeInt]
 
 
 class Diagnosis(BaseModel):
-    source: Literal["replay"] = "replay"
-    replay_id: ReplayId
+    source: Literal["replay", "live"] = "replay"
+    run_id: str | None = None
+    replay_id: ReplayId | None = None
     target: str
     start: datetime | None
     end: datetime
     observations: list[Observation]
-    finding: Literal["instance_limit", "pool_wait", "eviction", "insufficient", "both_saturated"]
-    confidence: Literal["likely", "unknown"]
+    finding: Literal[
+        "instance_limit",
+        "pool_wait",
+        "eviction",
+        "insufficient",
+        "both_saturated",
+        "lock_wait",
+        "slow_commands",
+        "no_signal",
+        "expiration",
+    ]
+    confidence: Literal["likely", "unknown", "observed"]
     missing: list[str]
     next_step: str

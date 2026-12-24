@@ -3,6 +3,7 @@
 import os
 
 os.environ["APP_ENV"] = "testing"
+os.environ["DBPILOT_LIVE"] = "false"
 os.environ["DOMAIN"] = "customer"
 os.environ["DBPILOT_BACKEND"] = "offline"
 os.environ["DBPILOT_QDRANT_URL"] = ""

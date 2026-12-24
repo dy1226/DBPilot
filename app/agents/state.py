@@ -1,12 +1,13 @@
 """Shared agent state passed between graph nodes."""
 
+from datetime import datetime
 from typing import Any, TypedDict
 
 from app.core.enums import QueryComplexity, RetrievalStrategy
 from app.schemas.agent import AgentPlan, ComplexityResult, IntentResult, ToolResult
 from app.schemas.chat import ActionProposal, ChatMessage
 from app.schemas.common import LatencyBreakdown, TokenUsage
-from app.schemas.diagnosis import Diagnosis, Observation, ReplayId
+from app.schemas.diagnosis import Diagnosis, Observation, ReplayId, TargetId
 from app.schemas.retrieval import Citation, RetrievedChunk
 
 
@@ -18,6 +19,9 @@ class AgentState(TypedDict, total=False):
     """
 
     component: str
+    target_id: TargetId
+    sampled_from: datetime
+    guide: str
     replay_id: ReplayId
     observations: list[Observation]
     diagnosis: Diagnosis

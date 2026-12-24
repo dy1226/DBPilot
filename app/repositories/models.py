@@ -12,6 +12,24 @@ class Base(DeclarativeBase):
     pass
 
 
+class DiagnosisRun(Base):
+    __tablename__ = "diagnosis_runs"
+    run_id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    owner_id: Mapped[str] = mapped_column(String(64), index=True)
+    target_id: Mapped[str] = mapped_column(String(64))
+    status: Mapped[str] = mapped_column(String(16))
+    report: Mapped[str] = mapped_column(Text)
+    citations: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ObservationRow(Base):
+    __tablename__ = "observations"
+    run_id: Mapped[str] = mapped_column(ForeignKey("diagnosis_runs.run_id"), primary_key=True)
+    tool: Mapped[str] = mapped_column(String(64), primary_key=True)
+    payload: Mapped[str] = mapped_column(Text)
+
+
 class OrderRow(Base):
     __tablename__ = "orders"
 

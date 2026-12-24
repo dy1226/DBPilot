@@ -7,8 +7,11 @@ from langgraph.graph import END, START, StateGraph
 
 from app.agents.dbpilot.evidence import evaluate
 from app.agents.state import AgentState
+from app.config.settings import Settings
 from app.core.enums import IntentLabel, RetrievalStrategy
 from app.core.exceptions import RetrievalError, ToolExecutionError
+from app.core.time import utcnow
+from app.infra.live import LiveProbes
 from app.retrieval.dbpilot import PilotRetriever
 from app.retrieval.reranker import DocumentReranker
 from app.schemas.agent import IntentResult
@@ -86,9 +89,53 @@ def build_dbpilot_graph(
     reranker: DocumentReranker,
     registry: ToolRegistry,
     cases: dict[ReplayId, Scenario],
+    settings: Settings,
 ):
+    live = LiveProbes(settings) if settings.dbpilot_live else None
+
     def route(state: AgentState) -> dict:
         result = classify(state)
+        if (
+            state.get("target_id")
+            and not result["refused"]
+            and result["strategy"] != RetrievalStrategy.DIRECT
+        ):
+            component = result["component"]
+            query = state["user_query"].lower()
+            expected = "orders-lab" if component == "mysql" else "cache-lab"
+            if not live or state["target_id"] != expected or state.get("replay_id"):
+                result.update(
+                    refused=True,
+                    strategy=RetrievalStrategy.REFUSE,
+                    final_answer="目标不匹配或实时采样未启用。",
+                )
+            elif re.search(
+                r"过去|昨天|昨日|上周|小时前|分钟前|近\s*(半|一|两|几|\d)|最近\s*\d|上个月|历史|上次|早上|上午|下午|昨晚|\d{1,2}[:：]\d{2}|\d{4}-\d{2}",
+                query,
+            ):
+                result.update(
+                    strategy=RetrievalStrategy.DIRECT,
+                    final_answer="仅支持当前窗口采样，请提供历史监控数据以排查过去的故障。",
+                )
+                result["intent"].label = IntentLabel.CLARIFICATION
+            elif result["strategy"] == RetrievalStrategy.AGENT or not re.search(
+                "什么是|是什么|原理|怎么排查|如何排查|案例|区别|含义", query
+            ):
+                if component == "mysql":
+                    guide = (
+                        "mysql_locks"
+                        if re.search("锁|1205|1213|data_lock", query)
+                        else "mysql_connections"
+                    )
+                else:
+                    guide = (
+                        "redis_latency"
+                        if re.search("慢日志|延迟|slowlog|卡顿", query)
+                        else "redis_memory"
+                    )
+                result.update(strategy=RetrievalStrategy.AGENT, guide=guide)
+                result["intent"].label = IntentLabel.FAULT_DIAGNOSIS
+            return result
         if result["strategy"] == RetrievalStrategy.AGENT:
             key = state.get("replay_id")
             case = cases.get(key) if key else None
@@ -101,7 +148,7 @@ def build_dbpilot_graph(
 
     async def retrieve(state: AgentState) -> dict:
         component = state["component"]
-        query = f"{component} {state['user_query']}"
+        query = state.get("guide") or f"{component} {state['user_query']}"
         try:
             diagnosis = state["strategy"] == RetrievalStrategy.AGENT
             kind = "all"
@@ -118,7 +165,9 @@ def build_dbpilot_graph(
         except RetrievalError:
             hits = []
         if diagnosis:
-            guide = "mysql_connections" if component == "mysql" else "redis_memory"
+            guide = state.get("guide") or (
+                "mysql_connections" if component == "mysql" else "redis_memory"
+            )
             hits = [c for c in hits if c.document_id == guide]
         chunks = await reranker.rerank(query, hits, top_n=3 if diagnosis else 1)
         citations = [
@@ -142,6 +191,9 @@ def build_dbpilot_graph(
         return result
 
     async def collect(state: AgentState) -> dict:
+        if state.get("guide") and live:
+            start, rows = await live.collect(state["guide"])
+            return {"observations": rows, "sampled_from": start}
         context = ToolContext(
             user_id=state["user_id"], session_id=state["session_id"], trace_id=state["trace_id"]
         )
@@ -160,8 +212,18 @@ def build_dbpilot_graph(
         return {"observations": observations}
 
     def diagnose(state: AgentState) -> dict:
-        key = state["replay_id"]
-        report, answer = evaluate(key, cases[key], state["observations"])
+        if state.get("guide"):
+            case = Scenario(
+                component="mysql" if state["component"] == "mysql" else "redis",
+                target=state["target_id"],
+                start=state["sampled_from"],
+                end=utcnow(),
+                samples={},
+            )
+            report, answer = evaluate(None, case, state["observations"], state["guide"])
+        else:
+            key = state["replay_id"]
+            report, answer = evaluate(key, cases[key], state["observations"])
         return {"diagnosis": report, "final_answer": answer}
 
     graph = StateGraph(AgentState)

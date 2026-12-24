@@ -1,0 +1,38 @@
+name: dbpilot-lab
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+      DBPILOT_MYSQL_PASSWORD: ${DBPILOT_MYSQL_PASSWORD:?Set a random hex lab password}
+    ports:
+      - "127.0.0.1:${DBPILOT_MYSQL_PORT:-13306}:3306"
+    volumes:
+      - ./deploy/lab/observer.sh:/docker-entrypoint-initdb.d/observer.sh:ro
+    tmpfs:
+      - /var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1"]
+      interval: 3s
+      timeout: 2s
+      retries: 40
+  redis:
+    image: redis:7.2-alpine
+    environment:
+      DBPILOT_REDIS_PASSWORD: ${DBPILOT_REDIS_PASSWORD:?Set a random hex lab password}
+    ports:
+      - "127.0.0.1:${DBPILOT_REDIS_PORT:-16379}:6379"
+    command:
+      - sh
+      - -ec
+      - |
+        case "$$DBPILOT_REDIS_PASSWORD" in *[!a-fA-F0-9]*|'') exit 2;; esac
+        umask 077
+        printf 'user default off\nuser observer on >%s -@all +info +slowlog|get +ping\n' "$$DBPILOT_REDIS_PASSWORD" > /tmp/lab.acl
+        exec redis-server --aclfile /tmp/lab.acl --save "" --appendonly no
+    user: redis
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=$$DBPILOT_REDIS_PASSWORD redis-cli --user observer ping | grep PONG"]
+      interval: 3s
+      timeout: 2s
+      retries: 20

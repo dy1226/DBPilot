@@ -3,7 +3,7 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import SecretStr
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -20,6 +20,15 @@ class Settings(BaseSettings):
     )
 
     domain: Literal["customer", "dbpilot"] = "customer"
+    dbpilot_live: bool = False
+    dbpilot_live_token: SecretStr = SecretStr("")
+    dbpilot_mysql_port: int = Field(default=13306, ge=1, le=65535)
+    dbpilot_mysql_password: SecretStr = SecretStr("")
+    dbpilot_redis_port: int = Field(default=16379, ge=1, le=65535)
+    dbpilot_redis_user: str = "observer"
+    dbpilot_redis_password: SecretStr = SecretStr("")
+    dbpilot_pool_port: int = Field(default=18081, ge=1, le=65535)
+    dbpilot_sample_ms: int = Field(default=1000, ge=100, le=5000)
     dbpilot_backend: Literal["offline", "bge"] = "offline"
     dbpilot_qdrant_url: str = ""
     dbpilot_index_dir: str = "data/local/dbpilot-index"

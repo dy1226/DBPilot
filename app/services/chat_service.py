@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import time
 from collections.abc import AsyncIterator
@@ -20,6 +21,7 @@ from app.core.request_scope import request_session
 from app.infra.rate_limit import RateLimiter
 from app.observability.metrics import REQUEST_LATENCY, REQUESTS, ROUTING, STAGE_LATENCY, TOKEN_USAGE
 from app.providers.base import LLMProvider
+from app.repositories.models import DiagnosisRun, ObservationRow
 from app.repositories.session_repository import SessionRepository
 from app.retrieval.hybrid import HybridRetriever
 from app.retrieval.reranker import DocumentReranker
@@ -67,7 +69,7 @@ class ChatService:
 
             assert isinstance(retriever, PilotRetriever)
 
-            self._graph = build_dbpilot_graph(retriever, reranker, self.registry, replays)
+            self._graph = build_dbpilot_graph(retriever, reranker, self.registry, replays, settings)
         else:
             self._graph = build_graph(
                 llm=llm,
@@ -179,11 +181,14 @@ class ChatService:
         sessions = SessionRepository(db)
         await sessions.get_or_create(session_id, request.user_id)
         history = await sessions.recent_messages(session_id)
+        if self._settings.domain == "dbpilot":
+            await db.commit()
         return {
             "trace_id": trace_id,
             "session_id": session_id,
             "user_id": request.user_id,
             "user_query": request.message,
+            **({"target_id": request.target_id} if request.target_id else {}),
             **({"replay_id": request.replay_id} if request.replay_id else {}),
             "messages": history,
             "summary": "",
@@ -249,7 +254,30 @@ class ChatService:
         summary: str = "",
     ) -> None:
         sessions = SessionRepository(db)
-        await sessions.append_message(response.session_id, "user", request.message)
+        report = response.diagnosis
+        if report and report.source == "live" and report.run_id:
+            db.add(
+                DiagnosisRun(
+                    run_id=report.run_id,
+                    target_id=report.target,
+                    owner_id=request.user_id,
+                    status="partial" if report.missing else "completed",
+                    report=report.model_dump_json(exclude={"observations"}),
+                    citations=json.dumps(
+                        [c.model_dump() for c in response.citations], ensure_ascii=False
+                    ),
+                )
+            )
+            await db.flush()
+            for obs in report.observations:
+                db.add(
+                    ObservationRow(
+                        run_id=report.run_id, tool=obs.tool, payload=obs.model_dump_json()
+                    )
+                )
+        await sessions.append_message(
+            response.session_id, "user", "[实时采样]" if request.target_id else request.message
+        )
         await sessions.append_message(response.session_id, "assistant", response.answer)
         if summary:
             await sessions.save_summary(response.session_id, summary)
