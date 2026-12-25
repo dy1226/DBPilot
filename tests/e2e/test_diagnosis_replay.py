@@ -87,10 +87,27 @@ def test_knowledge_search_and_citations(client):
     assert answer["citations"][0]["index_version"] == result["index_version"]
 
 
+def test_console_and_metrics(client):
+    assert "DBPilot" in client.get("/").text
+    assert client.get("/pilot.js").status_code == 200
+    for key, q, value, tool in [
+        ("A", "查 MySQL 连接数", "200", "mysql.connection_summary"),
+        ("B", "查看连接池等待人数", "4", "app.pool_summary"),
+        ("D", "查 Redis 淘汰数", "86", "redis.memory_summary"),
+        ("D", "Redis 过期了多少键", "0", "redis.memory_summary"),
+    ]:
+        result = client.post(URL, json={"message": q, "replay_id": key}).json()
+        assert result["intent"] == "metric_query" and value in result["answer"]
+        assert result["diagnosis"]["finding"] == "metric"
+        assert [o["tool"] for o in result["diagnosis"]["observations"]] == [tool]
+    missing = client.post(URL, json={"message": "查看连接池等待人数", "replay_id": "C"}).json()
+    assert missing["diagnosis"]["missing"] and missing["diagnosis"]["finding"] == "insufficient"
+
+
 def test_scope(client):
     assert client.post(URL, json={"message": MYSQL, "replay_id": "../bad"}).status_code == 422
     for body in [{"message": MYSQL}, {"message": REDIS, "replay_id": "B"}]:
         result = client.post(URL, json=body).json()
-        assert result["intent"] == "clarification" and not result["diagnosis"]
+        assert result["intent"] == "fault_diagnosis" and not result["diagnosis"]
     result = client.post(URL, json={"message": "什么是连接池等待？"}).json()
     assert result["citations"] and not result["diagnosis"]

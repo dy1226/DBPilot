@@ -1,11 +1,17 @@
-from app.tools.factory import build_tool_registry
+import pytest
+
+from app.core.enums import ToolRisk
+from app.core.exceptions import InvalidRequestError
+from app.tools.dbpilot import load_replays, replay_registry
 
 
-def test_registry_has_fifteen_tools() -> None:
-    class _Retriever:
-        pass
-
-    registry = build_tool_registry(_Retriever())  # type: ignore[arg-type]
-    assert len(registry.names()) == 15
-    assert "get_order" in registry.names()
-    assert "escalate_to_human" in registry.names()
+def test_registry_is_read_only():
+    registry = replay_registry(load_replays())
+    assert set(registry.names()) == {
+        "mysql.connection_summary",
+        "app.pool_summary",
+        "redis.memory_summary",
+    }
+    assert all(tool.risk == ToolRisk.READ for tool in registry.all())
+    with pytest.raises(InvalidRequestError):
+        registry.get("mysql.execute")

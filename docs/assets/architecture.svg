@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 700" role="img" aria-labelledby="title desc">
+  <title id="title">DBPilot 请求链路与离线构建</title>
+  <desc id="desc">请求先经过规则路由，知识问答只检索，诊断和指标查询还需要回放或实时观测。索引构建和模型实验独立运行。</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#82a8bb"/></marker>
+    <style>text{font-family:"Segoe UI","Microsoft YaHei","PingFang SC",sans-serif;fill:#e8f3f5;font-size:19px}.label{font-size:16px;letter-spacing:2px;font-weight:600}.head{font-weight:600;font-size:22px}.sub{fill:#bbccda;font-size:17px}.line{fill:none;stroke:#82a8bb;stroke-width:2;marker-end:url(#arrow)}</style>
+  </defs>
+  <rect width="1120" height="700" rx="20" fill="#0c161c"/>
+  <rect x="794" y="20" width="304" height="660" rx="14" fill="#162330"/>
+  <text x="32" y="48" class="label" style="fill:#74e8bf">01　在线请求　/　FastAPI + LangGraph</text>
+  <text x="820" y="48" class="label" style="fill:#a1c5ff">02　离线构建与评测</text>
+  <g transform="translate(32 72)">
+    <rect width="238" height="86" rx="10" fill="#14252e" stroke="#314b59" stroke-width="1.5"/>
+    <text x="119" y="33" text-anchor="middle" class="head">诊断工作台 / API</text>
+    <text x="119" y="62" text-anchor="middle" class="sub">JSON · SSE</text>
+  </g>
+  <g transform="translate(310 72)">
+    <rect width="454" height="86" rx="10" fill="#113532" stroke="#52bca4" stroke-width="1.5"/>
+    <text x="227" y="33" text-anchor="middle" class="head">请求校验与六类意图路由</text>
+    <text x="227" y="62" text-anchor="middle" class="sub">限流 · 实时令牌 · 目标与时间校验</text>
+  </g>
+  <path class="line" d="M270 115H310"/>
+  <g transform="translate(32 198)">
+    <rect width="238" height="110" rx="10" fill="#14252e" stroke="#314b59" stroke-width="1.5"/>
+    <text x="119" y="33" text-anchor="middle" class="head">直接回复</text>
+    <text x="119" y="62" text-anchor="middle" class="sub">拒绝变更或域外请求</text>
+    <text x="119" y="88" text-anchor="middle" class="sub">缺少必要参数时追问</text>
+  </g>
+  <g transform="translate(310 198)">
+    <rect width="454" height="110" rx="10" fill="#113532" stroke="#52bca4" stroke-width="1.5"/>
+    <text x="227" y="33" text-anchor="middle" class="head">检索知识依据</text>
+    <text x="227" y="62" text-anchor="middle" class="sub">按组件和类型分区 · BM25 + 向量</text>
+    <text x="227" y="88" text-anchor="middle" class="sub">RRF 融合 → 精排 → 证据编号</text>
+  </g>
+  <path class="line" d="M410 158V178H151V198"/>
+  <path class="line" d="M536 158V198"/>
+  <g transform="translate(32 354)">
+    <rect width="238" height="109" rx="10" fill="#14252e" stroke="#314b59" stroke-width="1.5"/>
+    <text x="119" y="33" text-anchor="middle" class="head">知识问答</text>
+    <text x="119" y="62" text-anchor="middle" class="sub">返回原文和引用</text>
+    <text x="119" y="88" text-anchor="middle" class="sub">无匹配手册时停止</text>
+  </g>
+  <g transform="translate(310 354)">
+    <rect width="454" height="109" rx="10" fill="#113532" stroke="#52bca4" stroke-width="1.5"/>
+    <text x="227" y="33" text-anchor="middle" class="head">指标查询 / 故障诊断</text>
+    <text x="227" y="62" text-anchor="middle" class="sub">读取固定回放 A–D 或本机只读探针</text>
+    <text x="227" y="88" text-anchor="middle" class="sub">MySQL · 应用连接池 · Redis</text>
+  </g>
+  <path class="line" d="M410 308V331H151V354"/>
+  <path class="line" d="M536 308V354"/>
+  <g transform="translate(310 503)">
+    <rect width="454" height="85" rx="10" fill="#113532" stroke="#52bca4" stroke-width="1.5"/>
+    <text x="227" y="33" text-anchor="middle" class="head">校验观测并形成报告</text>
+    <text x="227" y="62" text-anchor="middle" class="sub">时间窗口 · 缺失项 · 判因规则 · 下一步</text>
+  </g>
+  <path class="line" d="M536 463V503"/>
+  <g transform="translate(32 503)">
+    <rect width="238" height="85" rx="10" fill="#14252e" stroke="#314b59" stroke-width="1.5"/>
+    <text x="119" y="33" text-anchor="middle" class="head">存储与观测</text>
+    <text x="119" y="62" text-anchor="middle" class="sub">SQLAlchemy · Prometheus</text>
+  </g>
+  <path class="line" d="M310 545H270"/>
+  <text x="32" y="638" class="sub">会话与消息写入平台库，实时报告可凭令牌和 run_id 回查。</text>
+  <text x="32" y="665" class="sub">回放数据与现场指标始终独立于公共知识索引。</text>
+  <g transform="translate(818 72)">
+    <rect width="256" height="86" rx="10" fill="#14252e" stroke="#314b59" stroke-width="1.5"/>
+    <text x="128" y="33" text-anchor="middle" class="head">公共语料清单</text>
+    <text x="128" y="62" text-anchor="middle" class="sub">机制卡 · 手册 · 模拟案例</text>
+  </g>
+  <g transform="translate(818 198)">
+    <rect width="256" height="110" rx="10" fill="#1a3246" stroke="#779ad1" stroke-width="1.5"/>
+    <text x="128" y="33" text-anchor="middle" class="head">版本化索引</text>
+    <text x="128" y="62" text-anchor="middle" class="sub">分块 · 复用不变向量</text>
+    <text x="128" y="88" text-anchor="middle" class="sub">内存或 Qdrant</text>
+  </g>
+  <path class="line" d="M946 158V198"/>
+  <path class="line" d="M818 253H764" stroke-dasharray="6 5"/>
+  <g transform="translate(818 354)">
+    <rect width="256" height="135" rx="10" fill="#14252e" stroke="#314b59" stroke-width="1.5"/>
+    <text x="128" y="33" text-anchor="middle" class="head">BGE 精排实验</text>
+    <text x="128" y="62" text-anchor="middle" class="sub">训练组挖掘负例</text>
+    <text x="128" y="88" text-anchor="middle" class="sub">固定候选对照</text>
+    <text x="128" y="114" text-anchor="middle" class="sub">保留原始模型</text>
+  </g>
+  <path class="line" d="M946 308V354" stroke-dasharray="6 5"/>
+  <g transform="translate(818 526)">
+    <rect width="256" height="135" rx="10" fill="#14252e" stroke="#314b59" stroke-width="1.5"/>
+    <text x="128" y="33" text-anchor="middle" class="head">意图路由实验</text>
+    <text x="128" y="62" text-anchor="middle" class="sub">规则与 DeepSeek 对照</text>
+    <text x="128" y="88" text-anchor="middle" class="sub">生成指令训练数据</text>
+    <text x="128" y="114" text-anchor="middle" class="sub">线上使用规则</text>
+  </g>
+</svg>

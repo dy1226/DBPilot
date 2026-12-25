@@ -1,10 +1,10 @@
-"""Chat request/response and action-proposal schemas."""
+"""DBPilot request and response schemas."""
 
-from typing import Any, Literal
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from app.core.enums import IntentLabel, QueryComplexity, RetrievalStrategy, ToolRisk
+from app.core.enums import IntentLabel, QueryComplexity, RetrievalStrategy
 from app.schemas.common import LatencyBreakdown, TokenUsage
 from app.schemas.diagnosis import Diagnosis, ReplayId, TargetId
 from app.schemas.retrieval import Citation
@@ -17,22 +17,13 @@ class ChatMessage(BaseModel):
 
 
 class ChatRequest(BaseModel):
+    model_config = {"extra": "forbid"}
     message: str = Field(min_length=1, max_length=4000)
     session_id: str | None = Field(default=None, max_length=64)
     user_id: str = Field(default="anonymous", min_length=1, max_length=64)
     target_id: TargetId | None = None
     replay_id: ReplayId | None = None
     stream: bool = False
-    confirm_action_id: str | None = None
-    idempotency_key: str | None = Field(default=None, max_length=128)
-
-
-class ActionProposal(BaseModel):
-    action_id: str
-    tool_name: str
-    arguments: dict[str, Any]
-    risk: ToolRisk
-    summary: str
 
 
 class ChatResponse(BaseModel):
@@ -44,7 +35,7 @@ class ChatResponse(BaseModel):
     complexity: QueryComplexity | None = None
     strategy: RetrievalStrategy | None = None
     citations: list[Citation] = Field(default_factory=list)
-    pending_action: ActionProposal | None = None
+    pending_action: None = None
     refused: bool = False
     error_code: str | None = None
     token_usage: TokenUsage = Field(default_factory=TokenUsage)

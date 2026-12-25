@@ -19,7 +19,7 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    domain: Literal["customer", "dbpilot"] = "customer"
+    domain: Literal["dbpilot"] = "dbpilot"
     dbpilot_live: bool = False
     dbpilot_live_token: SecretStr = SecretStr("")
     dbpilot_mysql_port: int = Field(default=13306, ge=1, le=65535)
@@ -34,7 +34,7 @@ class Settings(BaseSettings):
     dbpilot_index_dir: str = "data/local/dbpilot-index"
     dbpilot_corpus_dir: str = "corpus/dbpilot"
     app_env: Literal["development", "testing", "production"] = "development"
-    app_name: str = "adaptive-rag-cs"
+    app_name: str = "dbpilot"
     log_level: str = "INFO"
     api_v1_prefix: str = "/api/v1"
 
@@ -59,38 +59,12 @@ class Settings(BaseSettings):
     cross_encoder_max_length: int = 512
     cross_encoder_force: bool = False
 
-    database_url: str = "sqlite+aiosqlite:///./data/local/app.db"
-    redis_url: str = ""
-    qdrant_url: str = ""
-    qdrant_collection: str = "cs_knowledge"
-
-    retrieval_top_k_simple: int = 3
-    retrieval_top_k_complex: int = 8
+    database_url: str = "sqlite+aiosqlite:///./data/local/dbpilot.db"
     rrf_k: int = 60
-    rerank_top_n: int = 5
-    max_retrieval_hops: int = 3
-
-    token_budget: int = 128_000
-    compress_soft_ratio: float = 0.50
-    compress_hard_ratio: float = 0.70
-    auto_compact_ratio: float = 0.85
-
-    max_agent_steps: int = 8
-    max_tool_calls: int = 6
-
     rate_limit_per_minute: int = 60
-    retrieval_cache_ttl_seconds: int = 60
     db_pool_size: int = 5
     db_max_overflow: int = 10
     db_pool_timeout: int = 30
-    admin_api_token: SecretStr = SecretStr("")
-    knowledge_dir: str = "knowledge"
-    unstructured_enabled: bool = True
-    unstructured_strategy: str = "auto"
-    unstructured_ocr_languages: str = "chi_sim+eng"
-    unstructured_force: bool = False
-    mcp_enabled: bool = True
-    mcp_remote_url: str = ""
 
     @property
     def llm_configured(self) -> bool:
@@ -116,22 +90,6 @@ class Settings(BaseSettings):
         return self.cross_encoder_enabled and (
             self.app_env != "testing" or self.cross_encoder_force
         )
-
-    @property
-    def unstructured_configured(self) -> bool:
-        """True when ingest will attempt Unstructured partition.
-
-        Tests stay on markdown heading split unless UNSTRUCTURED_FORCE is set.
-        """
-        return self.unstructured_enabled and (self.app_env != "testing" or self.unstructured_force)
-
-    @property
-    def redis_configured(self) -> bool:
-        return bool(self.redis_url)
-
-    @property
-    def qdrant_configured(self) -> bool:
-        return bool(self.qdrant_url)
 
     @property
     def use_sqlite(self) -> bool:

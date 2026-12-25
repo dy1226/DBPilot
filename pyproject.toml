@@ -1,7 +1,7 @@
 [project]
-name = "adaptive-rag-cs"
+name = "dbpilot"
 version = "0.1.0"
-description = "Adaptive-RAG multi-agent e-commerce customer service"
+description = "Evidence-based read-only MySQL and Redis diagnosis"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
@@ -41,20 +41,17 @@ rerank = [
     "sentence-transformers>=3.1.0,<4",
     "modelscope>=1.20.0,<2",
 ]
-docs = [
-    "unstructured[md,pdf,docx,pptx]>=0.16.0,<1",
-]
 live = [
     "aiomysql>=0.2,<0.4",
     "cryptography>=44",
 ]
 
-[project.scripts]
-adaptive-rag-cli = "app.cli:main"
-
 [build-system]
 requires = ["setuptools>=75"]
 build-backend = "setuptools.build_meta"
+
+[tool.setuptools.package-data]
+app = ["console/*"]
 
 [tool.setuptools.packages.find]
 include = ["app*", "eval*"]

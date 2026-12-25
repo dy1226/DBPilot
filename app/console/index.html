@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DBPilot · 诊断工作台</title>
+<link rel="stylesheet" href="pilot.css"><script defer src="pilot.js"></script></head>
+<body><header><div class="wrap bar">
+<strong><svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.4"><ellipse cx="18" cy="8" rx="13" ry="5"/><path d="M5 8v18a13 5 0 0 0 26 0V8M5 17a13 5 0 0 0 26 0"/></svg>DBPilot</strong>
+<span>数据库诊断工作台</span><aside>●　只读模式</aside></div></header>
+<main class="wrap">
+<nav><small>01　/　数据来源</small>
+<div class="switch"><button id="replay" aria-pressed="true">模拟回放</button><button id="live" aria-pressed="false">实时采样</button></div>
+<div id="cases"></div>
+<section id="auth" hidden>
+<label>实验令牌<input id="token" type="password" autocomplete="off" placeholder="仅在本次页面中使用"></label>
+<label>报告编号<input id="run" placeholder="run_…"></label><button id="fetch">查阅实时报告</button>
+</section>
+<p id="note">四组固定观测，可对比相同症状下的不同结论。</p>
+</nav>
+<article><small>02　/　诊断请求</small>
+<form><textarea aria-label="诊断问题" maxlength="4000" rows="2" required></textarea>
+<div class="bar"><span id="target"></span><button id="go">开始分析　↗</button></div></form>
+<div class="steps"><span>意图识别</span><span>检索手册</span><span>采集观测</span><span>证据判断</span></div>
+<div role="status" id="status"></div>
+<div id="results" aria-live="polite"></div>
+</article></main></body></html>

@@ -23,7 +23,7 @@ async def liveness() -> LivenessResponse:
 async def readiness(
     container: AppContainer = Depends(get_container),
 ) -> ReadinessResponse:
-    """Hard dependency: database. Redis / Qdrant / LLM key are reported but optional."""
+    """Check the database and active vector store."""
     deps: list[DependencyStatus] = []
     try:
         from sqlalchemy import text
@@ -33,23 +33,6 @@ async def readiness(
         deps.append(DependencyStatus(name="database", ready=True))
     except Exception as exc:
         deps.append(DependencyStatus(name="database", ready=False, detail=type(exc).__name__))
-
-    llm_ok = await container.llm.ping()
-    deps.append(
-        DependencyStatus(
-            name="llm",
-            ready=llm_ok,
-            detail="configured" if llm_ok else "missing_api_key_using_fake",
-        )
-    )
-    if container.redis is not None:
-        try:
-            await container.redis.ping()
-            deps.append(DependencyStatus(name="redis", ready=True))
-        except Exception as exc:
-            deps.append(DependencyStatus(name="redis", ready=False, detail=type(exc).__name__))
-    else:
-        deps.append(DependencyStatus(name="redis", ready=True, detail="not_configured"))
 
     store = container.vector_store
     if store is not None:
@@ -67,7 +50,7 @@ async def readiness(
                 DependencyStatus(name="vector_store", ready=False, detail=type(exc).__name__)
             )
 
-    ready = all(item.ready for item in deps if item.name == "database")
+    ready = all(item.ready for item in deps)
     return ReadinessResponse(ready=ready, dependencies=deps)
 
 
@@ -79,29 +62,16 @@ async def capabilities(
     reranker_provider = container.reranker
     provider = getattr(reranker_provider, "_provider", None)
     reranker = getattr(provider, "backend", "unknown")
-    llm = "deepseek" if container.settings.llm_configured else "offline"
-    cache = "redis" if container.redis is not None else "memory"
-    vector_store_type = type(container.vector_store).__name__ if container.vector_store else "none"
+    vector_store_type = type(container.vector_store).__name__
     vector_store = "memory" if vector_store_type == "InMemoryVectorStore" else vector_store_type
-    retriever = (
-        "hybrid"
-        if container.settings.embedding_configured or container.settings.local_embedding_configured
-        else "bm25"
-    )
-    if container.settings.domain == "dbpilot":
-        llm = "offline"
-        retriever = "bm25+" + getattr(container.retriever, "model", "unknown")
-    degraded = any(
-        value in {"offline", "memory", "none", "lexical", "bm25"}
-        for value in (llm, cache, vector_store, reranker, retriever)
-    )
+    retriever = "bm25+" + container.retriever.model
     return CapabilitiesResponse(
         index_version=getattr(container.retriever, "version", None),
         database="sqlite" if container.settings.use_sqlite else "postgresql",
-        cache=cache,
+        cache="none",
         vector_store=vector_store,
         retriever=retriever,
         reranker=reranker,
-        llm=llm,
-        degraded=degraded,
+        llm="offline",
+        degraded=False,
     )

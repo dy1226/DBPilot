@@ -7,39 +7,28 @@ import json
 import logging
 import time
 from collections.abc import AsyncIterator
-from dataclasses import dataclass
 from typing import cast
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.agents.graph import build_graph
+from app.agents.dbpilot.graph import build_dbpilot_graph
 from app.agents.state import AgentState
 from app.config.settings import Settings
-from app.core.exceptions import AppError, GuardrailError, InvalidRequestError, RateLimitError
+from app.core.exceptions import AppError, GuardrailError, RateLimitError
 from app.core.ids import new_id
 from app.core.request_scope import request_session
 from app.infra.rate_limit import RateLimiter
-from app.observability.metrics import REQUEST_LATENCY, REQUESTS, ROUTING, STAGE_LATENCY, TOKEN_USAGE
-from app.providers.base import LLMProvider
+from app.observability.metrics import REQUEST_LATENCY, REQUESTS, ROUTING
 from app.repositories.models import DiagnosisRun, ObservationRow
 from app.repositories.session_repository import SessionRepository
-from app.retrieval.hybrid import HybridRetriever
+from app.retrieval.dbpilot import PilotRetriever
 from app.retrieval.reranker import DocumentReranker
-from app.schemas.chat import ActionProposal, ChatRequest, ChatResponse
+from app.schemas.chat import ChatRequest, ChatResponse
 from app.schemas.common import LatencyBreakdown, TokenUsage
 from app.schemas.diagnosis import ReplayId, Scenario
-from app.tools.factory import build_tool_registry
 from app.tools.registry import ToolRegistry
 
 logger = logging.getLogger(__name__)
-
-
-@dataclass(frozen=True)
-class PendingConfirmation:
-    session_id: str
-    user_id: str
-    action: ActionProposal
-    expires_at: float
 
 
 class ChatService:
@@ -47,37 +36,17 @@ class ChatService:
         self,
         *,
         settings: Settings,
-        llm: LLMProvider,
-        retriever: HybridRetriever,
+        retriever: PilotRetriever,
         reranker: DocumentReranker,
         session_factory: async_sessionmaker[AsyncSession],
         rate_limiter: RateLimiter,
-        registry: ToolRegistry | None = None,
-        replays: dict[ReplayId, Scenario] | None = None,
+        registry: ToolRegistry,
+        replays: dict[ReplayId, Scenario],
     ) -> None:
-        self._settings = settings
-        self._llm = llm
-        self._retriever = retriever
-        self._reranker = reranker
         self._session_factory = session_factory
         self._rate_limiter = rate_limiter
-        self.registry = registry or build_tool_registry(retriever)
-        self._pending_actions: dict[str, PendingConfirmation] = {}
-        if replays is not None:
-            from app.agents.dbpilot.graph import build_dbpilot_graph
-            from app.retrieval.dbpilot import PilotRetriever
-
-            assert isinstance(retriever, PilotRetriever)
-
-            self._graph = build_dbpilot_graph(retriever, reranker, self.registry, replays, settings)
-        else:
-            self._graph = build_graph(
-                llm=llm,
-                settings=settings,
-                retriever=retriever,
-                reranker=reranker,
-                registry=self.registry,
-            )
+        self.registry = registry
+        self._graph = build_dbpilot_graph(retriever, reranker, registry, replays, settings)
 
     async def chat(self, request: ChatRequest, *, trace_id: str) -> ChatResponse:
         await self._enforce_rate_limit(request.user_id)
@@ -89,7 +58,6 @@ class ChatService:
             response = self._to_response(result, session_id=session_id, trace_id=trace_id)
             await self._persist(db, request, response, summary=result.get("summary") or "")
             await db.commit()
-        self._remember_pending(request, response)
         self._observe(response, started)
         return response
 
@@ -100,7 +68,11 @@ class ChatService:
         session_id = request.session_id or new_id("sess_")
         async with request_session(self._session_factory) as db:
             state = await self._initial_state(db, request, session_id, trace_id)
-            yield {"event": "started", "trace_id": trace_id}
+            yield {
+                "event": "started",
+                "trace_id": trace_id,
+                **({"run_id": state["run_id"]} if state.get("run_id") else {}),
+            }
             queue: asyncio.Queue[dict | None] = asyncio.Queue()
             holder: dict = {"merged": dict(state), "guardrail": None, "error": None}
 
@@ -156,7 +128,6 @@ class ChatService:
             response = self._to_response(merged, session_id=session_id, trace_id=trace_id)
             await self._persist(db, request, response, summary=merged.get("summary") or "")
             await db.commit()
-        self._remember_pending(request, response)
         self._observe(response, started)
         # Never stream the LLM's JSON envelope or an answer that may still be
         # replaced by the faithfulness check. Only the final answer is public.
@@ -177,20 +148,20 @@ class ChatService:
         session_id: str,
         trace_id: str,
     ) -> AgentState:
-        confirmed_action = self._resolve_confirmation(request, session_id)
         sessions = SessionRepository(db)
         await sessions.get_or_create(session_id, request.user_id)
-        history = await sessions.recent_messages(session_id)
-        if self._settings.domain == "dbpilot":
-            await db.commit()
+        await db.commit()
         return {
             "trace_id": trace_id,
             "session_id": session_id,
             "user_id": request.user_id,
             "user_query": request.message,
-            **({"target_id": request.target_id} if request.target_id else {}),
+            **(
+                {"target_id": request.target_id, "run_id": new_id("run_")}
+                if request.target_id
+                else {}
+            ),
             **({"replay_id": request.replay_id} if request.replay_id else {}),
-            "messages": history,
             "summary": "",
             "retrieved_chunks": [],
             "tool_results": [],
@@ -199,37 +170,7 @@ class ChatService:
             "step_count": 0,
             "token_usage": TokenUsage(),
             "latency": LatencyBreakdown(),
-            "confirm_action_id": request.confirm_action_id,
-            "confirmed_action": confirmed_action,
-            "idempotency_key": request.idempotency_key,
         }
-
-    def _resolve_confirmation(self, request: ChatRequest, session_id: str) -> ActionProposal | None:
-        if not request.confirm_action_id:
-            return None
-        pending = self._pending_actions.get(request.confirm_action_id)
-        if (
-            pending is None
-            or pending.expires_at < time.monotonic()
-            or pending.session_id != session_id
-            or pending.user_id != request.user_id
-        ):
-            raise InvalidRequestError("待确认操作不存在或已过期，请重新发起。")
-        return pending.action
-
-    def _remember_pending(self, request: ChatRequest, response: ChatResponse) -> None:
-        now = time.monotonic()
-        self._pending_actions = {
-            key: value for key, value in self._pending_actions.items() if value.expires_at > now
-        }
-        action = response.pending_action
-        if action is not None:
-            self._pending_actions[action.action_id] = PendingConfirmation(
-                session_id=response.session_id,
-                user_id=request.user_id,
-                action=action,
-                expires_at=now + 15 * 60,
-            )
 
     async def _invoke(self, state: AgentState) -> AgentState:
         try:
@@ -301,7 +242,6 @@ class ChatService:
             complexity=result.get("query_complexity"),
             strategy=strategy,
             citations=result.get("citations") or [],
-            pending_action=result.get("pending_action"),
             refused=bool(result.get("refused")),
             error_code=result.get("error"),
             token_usage=result.get("token_usage") or TokenUsage(),
@@ -319,10 +259,6 @@ class ChatService:
         if response.strategy:
             ROUTING.labels(strategy=response.strategy.value).inc()
         REQUEST_LATENCY.observe(total_ms / 1000)
-        STAGE_LATENCY.labels(stage="intent").observe(response.latency.intent_ms / 1000)
-        STAGE_LATENCY.labels(stage="retrieval").observe(response.latency.retrieval_ms / 1000)
-        STAGE_LATENCY.labels(stage="llm").observe(response.latency.llm_ms / 1000)
-        TOKEN_USAGE.labels(kind="total").inc(response.token_usage.total_tokens)
         logger.info(
             "chat_completed",
             extra={

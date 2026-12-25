@@ -1,7 +1,6 @@
 """Shared core primitives."""
 
 from app.core.enums import (
-    CompressionLevel,
     IntentLabel,
     QueryComplexity,
     RetrievalStrategy,
@@ -12,7 +11,6 @@ from app.core.exceptions import AppError
 
 __all__ = [
     "AppError",
-    "CompressionLevel",
     "ErrorCode",
     "IntentLabel",
     "QueryComplexity",

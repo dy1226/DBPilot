@@ -18,25 +18,25 @@ def test_tokenize_empty_input() -> None:
 def test_tokenize_uses_jieba_when_installed() -> None:
     # jieba is a hard dependency, so the fallback should not be the live path.
     assert tokenizer_mod.jieba is not None
-    tokens = tokenize("退货政策")
+    tokens = tokenize("缓存淘汰")
     assert tokens
     assert all(token.strip() for token in tokens)
 
 
 def test_tokenize_fallback_splits_han_into_bigrams(monkeypatch) -> None:
     monkeypatch.setattr(tokenizer_mod, "jieba", None)
-    assert tokenize("退货政策") == ["退货", "货政", "政策"]
+    assert tokenize("缓存淘汰") == ["缓存", "存淘", "淘汰"]
 
 
 def test_tokenize_fallback_keeps_lone_han_character(monkeypatch) -> None:
     monkeypatch.setattr(tokenizer_mod, "jieba", None)
-    assert tokenize("退") == ["退"]
+    assert tokenize("锁") == ["锁"]
 
 
 def test_tokenize_fallback_extracts_latin_words(monkeypatch) -> None:
     monkeypatch.setattr(tokenizer_mod, "jieba", None)
-    tokens = tokenize("退款 refund 2024")
-    assert "refund" in tokens
+    tokens = tokenize("死锁 deadlock 2024")
+    assert "deadlock" in tokens
     assert "2024" in tokens
 
 

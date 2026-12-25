@@ -36,8 +36,8 @@ def authorize_live(request: Request, container: AppContainer) -> None:
 def authorize_payload(payload: ChatRequest, request: Request, container: AppContainer) -> None:
     if payload.target_id:
         authorize_live(request, container)
-        if payload.replay_id or payload.confirm_action_id:
-            raise InvalidRequestError("Live and replay/action inputs are mutually exclusive")
+        if payload.replay_id:
+            raise InvalidRequestError("Live and replay inputs are mutually exclusive")
         payload.user_id = OWNER
     elif payload.user_id == OWNER:
         raise UnauthorizedError()

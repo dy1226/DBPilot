@@ -18,15 +18,11 @@ class ToolContext(BaseModel):
         user_id: Owner of the conversation; scopes data access.
         session_id: Conversation session the call belongs to.
         trace_id: Correlation id shared across the request.
-        confirmed_action_id: Set once a human has confirmed a write action.
-        idempotency_key: Deduplication key so a retried write runs once.
     """
 
     user_id: str
     session_id: str
     trace_id: str
-    confirmed_action_id: str | None = None
-    idempotency_key: str | None = None
 
 
 class BaseTool(Protocol):

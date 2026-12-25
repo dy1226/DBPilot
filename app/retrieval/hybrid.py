@@ -7,7 +7,6 @@ import time
 
 from app.core.exceptions import RetrievalError
 from app.retrieval.bm25 import BM25Retriever
-from app.retrieval.cache import RetrievalCache
 from app.retrieval.fusion import reciprocal_rank_fusion
 from app.retrieval.vector import VectorRetriever
 from app.schemas.retrieval import RetrievedChunk
@@ -27,18 +26,12 @@ class HybridRetriever:
         vector: VectorRetriever,
         *,
         rrf_k: int,
-        cache: RetrievalCache | None = None,
     ) -> None:
         self._bm25 = bm25
         self._vector = vector
         self._rrf_k = rrf_k
-        self._cache = cache
 
     async def retrieve(self, query: str, *, top_k: int) -> list[RetrievedChunk]:
-        if self._cache is not None:
-            cached = await self._cache.get(query, top_k)
-            if cached is not None:
-                return cached
         started = time.perf_counter()
         lexical: list[RetrievedChunk] = []
         dense: list[RetrievedChunk] = []
@@ -72,7 +65,4 @@ class HybridRetriever:
                 "latency_ms": round(elapsed_ms, 2),
             },
         )
-        trimmed = fused[:top_k]
-        if self._cache is not None:
-            await self._cache.set(query, top_k, trimmed)
-        return trimmed
+        return fused[:top_k]

@@ -45,6 +45,35 @@ def client(tmp_path, monkeypatch):
         yield c
 
 
+def test_only_matching_metric_is_read(client, monkeypatch):
+    calls = []
+
+    async def read(self, name):
+        calls.append(name)
+        return observed(CONNECTIONS, connected=12)
+
+    monkeypatch.setattr(LiveProbes, "read", read)
+    for q in [
+        "30分钟前 orders-lab 连接数多少",
+        "过去半小时 MySQL 连接数多少",
+        "清空 MySQL",
+        "帮我重启 orders-lab",
+        "查 MySQL prod-db 连接数",
+        "如何重启 MySQL",
+        "MySQL 和 Redis",
+        "MySQL 锁等待数和 Redis 淘汰数",
+        "查 MySQL 连接数和连接池等待人数",
+        "查看 MySQL 30分钟 前连接数",
+    ]:
+        result = client.post(URL, json={**TARGET, "message": q}, headers=AUTH).json()
+        assert not result["diagnosis"]
+    assert not calls
+    result = client.post(
+        URL, json={**TARGET, "message": "查看 orders-lab 连接数"}, headers=AUTH
+    ).json()
+    assert calls == [CONNECTIONS] and result["diagnosis"]["finding"] == "metric"
+
+
 def test_access_fail_closed(client, monkeypatch):
     async def no_requests(*args):
         pytest.fail("unexpected probe")
@@ -80,6 +109,7 @@ def test_live_reports_and_stream(client, monkeypatch):
     response = next(e["data"] for e in events if e["event"] == "answer")
     report = response["diagnosis"]
     assert report["finding"] == "pool_wait" and report["source"] == "live"
+    assert events[0]["run_id"] == report["run_id"]
     assert not report["replay_id"] and report["start"] <= report["end"]
     path = "/api/v1/diagnoses/" + report["run_id"]
     assert client.get(path).status_code == 401

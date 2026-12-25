@@ -34,6 +34,7 @@ class Diagnosis(BaseModel):
     end: datetime
     observations: list[Observation]
     finding: Literal[
+        "metric",
         "instance_limit",
         "pool_wait",
         "eviction",

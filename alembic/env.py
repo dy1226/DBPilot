@@ -1,7 +1,8 @@
 """Alembic migrations.
 
-Local sqlite uses metadata.create_all on startup.
-Postgres in docker-compose should run: alembic upgrade head
+DBPilot creates its runtime tables on startup. The revision chain is retained
+for databases already managed by Alembic. Do not apply it to an unversioned
+runtime database with existing tables.
 """
 
 from logging.config import fileConfig

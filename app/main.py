@@ -13,7 +13,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.responses import Response
 from starlette.staticfiles import StaticFiles
 
-from app.api.routes import admin, chat, health
+from app.api.routes import chat, health, knowledge
 from app.config.settings import Settings, get_settings
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import AppError
@@ -59,9 +59,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         clear_settings_cache()
     resolved = settings or get_settings()
     app = FastAPI(
-        title="DBPilot · Replay"
-        if resolved.domain == "dbpilot"
-        else "Adaptive-RAG Customer Service",
+        title="DBPilot",
         version="0.1.0",
         lifespan=lifespan,
     )
@@ -69,11 +67,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     prefix = resolved.api_v1_prefix
     app.include_router(health.router, prefix=prefix)
     app.include_router(chat.router, prefix=prefix)
-    app.include_router(admin.router, prefix=prefix)
-    if resolved.domain == "dbpilot":
-        from app.api.routes import knowledge
-
-        app.include_router(knowledge.router, prefix=prefix)
+    app.include_router(knowledge.router, prefix=prefix)
 
     @app.middleware("http")
     async def request_context(request: Request, call_next):
@@ -128,9 +122,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def metrics() -> Response:
         return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
-    # A built frontend is optional for local API-only development. Docker builds it.
-    frontend_dist = Path(__file__).resolve().parent.parent / "frontend" / "dist"
-    if frontend_dist.is_dir() and resolved.domain != "dbpilot":
-        app.mount("/", StaticFiles(directory=frontend_dist, html=True), name="frontend")
+    app.mount(
+        "/", StaticFiles(directory=Path(__file__).parent / "console", html=True), name="dbpilot"
+    )
 
     return app
