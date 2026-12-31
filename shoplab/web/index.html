@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="lab-key" content="__KEY__"><title>DBPilot · 业务实验室</title><link rel="stylesheet" href="/lab.css"><script defer src="/lab.js"></script></head>
+<body><header><div class="shell flex"><strong><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="16" cy="7" rx="12" ry="5"/><path d="M4 7v17a12 5 0 0 0 24 0V7M4 15a12 5 0 0 0 24 0"/></svg>DBPilot</strong>
+<nav><button id="live" aria-pressed="true">业务实验室</button><button id="bench" aria-pressed="false">诊断评测</button></nav>
+<span class="badge" id="health">连接中</span><button class="ghost" id="shutdown">关闭实验室</button></div></header>
+<main class="shell">
+<div class="flex title"><div><h1 id="heading">实时实验</h1><p>隔离实例 · 1 万笔初始订单 · 本地 Agent · 不调用外部模型</p></div>
+<div class="flex actions"><span id="phase" role="status">就绪</span><button class="danger" id="stop">■　全部停止</button></div></div>
+<p id="error" role="alert" hidden></p>
+<section id="monitor">
+<div class="layout"><aside>
+<form id="traffic" class="box"><h2><i>01</i>业务流量 <small id="trafficTime"></small></h2>
+<label>用户行为<select id="profile"></select></label>
+<div class="fields"><label>并发用户<input id="users" type="number" value="10" min="1" max="100" required></label><label>每秒上限<input id="rps" type="number" value="50" min="1" max="300" required></label><label>时长 / 秒<input id="seconds" type="number" value="60" min="1" max="600" required></label></div>
+<button class="wide" id="startLoad">▷　启动流量</button><p id="loadResult"></p></form>
+<form id="fault" class="box"><h2><i>02</i>故障复现</h2>
+<label>实验场景<select id="scenario"></select></label>
+<label>持续时间 / 秒<input id="duration" type="number" min="4" max="120" value="30" required></label>
+<p>自带请求，自动采集基线、诊断与恢复结果。额外流量会影响判断。</p>
+<button class="wide amber" id="inject">启动故障实验</button></form>
+</aside>
+<article class="box plots"><div class="flex"><h2>运行指标</h2><small id="period">最近 90 秒</small></div>
+<div class="connect" id="connect"></div><div id="charts"></div>
+<p class="legend">每秒采样 · 橙色底纹为故障时段 · 断线表示暂无样本</p></article>
+</div>
+<article class="box findings"><div class="flex"><h2>Agent 联合诊断</h2><button id="inspect">立即诊断　↗</button></div>
+<div id="findings"></div></article></section>
+<section id="evaluation" hidden>
+<form class="box" id="run"><h2>自动化诊断评测</h2>
+<div class="config"><label>场景范围<select id="range"></select></label><label>重复轮数<input id="rounds" type="number" min="1" max="5" value="1" required></label>
+<label>每次故障 / 秒<input id="span" type="number" min="4" max="30" value="4" required></label>
+<button id="evaluate">开始评测</button></div>
+<p>独占隔离实例，每次使用相同问题。若基线异常、实验报错或恢复失败，将提前结束并保留结果。</p>
+<div id="progress"></div></form>
+<article class="box"><div class="flex exports"><h2>评测报告</h2><select aria-label="历史评测" id="history"></select><a id="json">↓ JSON</a><a id="csv">↓ CSV</a></div>
+<div id="scores"></div><div id="records"></div><div id="detail"></div></article>
+</section>
+<footer>DBPilot　/　ShopLab　·　仅操作当前临时实例。关闭网页不会停止任务。</footer></main></body></html>

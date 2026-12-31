@@ -20,6 +20,19 @@ class TokenUsage(BaseModel):
     total_tokens: int = 0
 
 
+class ModelTrace(BaseModel):
+    model: str | None = None
+    route: str = "rules"
+    report: str = "local"
+    calls: int = 0
+    usage_complete: bool = True
+    fallbacks: list[str] = []
+    memory_usage: TokenUsage = TokenUsage()
+    planning_usage: TokenUsage = TokenUsage()
+    routing_usage: TokenUsage = TokenUsage()
+    report_usage: TokenUsage = TokenUsage()
+
+
 class LatencyBreakdown(BaseModel):
     intent_ms: float = 0.0
     routing_ms: float = 0.0

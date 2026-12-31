@@ -26,6 +26,7 @@ class AppContainer:
 
     async def aclose(self) -> None:
         try:
+            await self.chat_service.assistant.aclose()
             if closer := getattr(self.vector_store, "close", None):
                 closer()
         finally:

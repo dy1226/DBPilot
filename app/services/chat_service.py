@@ -11,7 +11,9 @@ from typing import cast
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.agents.dbpilot.assistant import Assistant
 from app.agents.dbpilot.graph import build_dbpilot_graph
+from app.agents.dbpilot.memory import load, remember
 from app.agents.state import AgentState
 from app.config.settings import Settings
 from app.core.exceptions import AppError, GuardrailError, RateLimitError
@@ -24,8 +26,9 @@ from app.repositories.session_repository import SessionRepository
 from app.retrieval.dbpilot import PilotRetriever
 from app.retrieval.reranker import DocumentReranker
 from app.schemas.chat import ChatRequest, ChatResponse
-from app.schemas.common import LatencyBreakdown, TokenUsage
+from app.schemas.common import LatencyBreakdown, ModelTrace, TokenUsage
 from app.schemas.diagnosis import ReplayId, Scenario
+from app.schemas.memory import MemoryInfo
 from app.tools.registry import ToolRegistry
 
 logger = logging.getLogger(__name__)
@@ -43,10 +46,14 @@ class ChatService:
         registry: ToolRegistry,
         replays: dict[ReplayId, Scenario],
     ) -> None:
+        self.settings = settings
         self._session_factory = session_factory
         self._rate_limiter = rate_limiter
         self.registry = registry
-        self._graph = build_dbpilot_graph(retriever, reranker, registry, replays, settings)
+        self.assistant = Assistant(settings)
+        self._graph = build_dbpilot_graph(
+            retriever, reranker, registry, replays, settings, self.assistant
+        )
 
     async def chat(self, request: ChatRequest, *, trace_id: str) -> ChatResponse:
         await self._enforce_rate_limit(request.user_id)
@@ -56,7 +63,7 @@ class ChatService:
             state = await self._initial_state(db, request, session_id, trace_id)
             result = await self._invoke(state)
             response = self._to_response(result, session_id=session_id, trace_id=trace_id)
-            await self._persist(db, request, response, summary=result.get("summary") or "")
+            await self._persist(db, request, response, state=result)
             await db.commit()
         self._observe(response, started)
         return response
@@ -70,6 +77,7 @@ class ChatService:
             state = await self._initial_state(db, request, session_id, trace_id)
             yield {
                 "event": "started",
+                "session_id": session_id,
                 "trace_id": trace_id,
                 **({"run_id": state["run_id"]} if state.get("run_id") else {}),
             }
@@ -78,7 +86,13 @@ class ChatService:
 
             async def _run_graph() -> None:
                 try:
-                    async for update in self._graph.astream(state, stream_mode="updates"):
+                    async for mode, update in self._graph.astream(
+                        state, stream_mode=["updates", "custom"]
+                    ):
+                        if mode == "custom":
+                            holder["streamed"] = True
+                            await queue.put(update)
+                            continue
                         for node, payload in update.items():
                             if isinstance(payload, dict):
                                 holder["merged"].update(payload)
@@ -87,6 +101,18 @@ class ChatService:
                                 event["intent"] = payload["intent"].label.value
                             if isinstance(payload, dict) and payload.get("strategy"):
                                 event["strategy"] = payload["strategy"].value
+                            if isinstance(payload, dict) and payload.get("agent"):
+                                agent = payload["agent"]
+                                if node == "plan_check" and not agent.stop:
+                                    event.update(
+                                        guide=payload["guide"],
+                                        selected_by=payload["selected_by"],
+                                        round=len(agent.steps) + 1,
+                                    )
+                                elif node == "run_check" and not agent.stop:
+                                    event["check"] = agent.steps[-1].model_dump(mode="json")
+                            if node == "resolve_context":
+                                event["memory"] = payload["memory"].model_dump(mode="json")
                             await queue.put(event)
                 except GuardrailError as exc:
                     holder["guardrail"] = exc
@@ -106,6 +132,7 @@ class ChatService:
             finally:
                 if not task.done():
                     task.cancel()
+                    await asyncio.gather(task, return_exceptions=True)
 
             if holder["guardrail"] is not None:
                 exc = holder["guardrail"]
@@ -126,13 +153,14 @@ class ChatService:
                 raise holder["error"]
             merged: AgentState = holder["merged"]
             response = self._to_response(merged, session_id=session_id, trace_id=trace_id)
-            await self._persist(db, request, response, summary=merged.get("summary") or "")
+            await self._persist(db, request, response, state=merged)
             await db.commit()
         self._observe(response, started)
         # Never stream the LLM's JSON envelope or an answer that may still be
         # replaced by the faithfulness check. Only the final answer is public.
-        for index in range(0, len(response.answer), 48):
-            yield {"event": "token", "text": response.answer[index : index + 48]}
+        if not holder.get("streamed"):
+            for index in range(0, len(response.answer), 48):
+                yield {"event": "token", "text": response.answer[index : index + 48]}
         yield {"event": "answer", "data": response.model_dump(mode="json")}
         yield {"event": "done", "trace_id": trace_id}
 
@@ -149,7 +177,9 @@ class ChatService:
         trace_id: str,
     ) -> AgentState:
         sessions = SessionRepository(db)
-        await sessions.get_or_create(session_id, request.user_id)
+        row = await sessions.get_or_create(session_id, request.user_id)
+        previous = row.summary
+        ctx = load(previous, self.settings)
         await db.commit()
         return {
             "trace_id": trace_id,
@@ -162,12 +192,15 @@ class ChatService:
                 else {}
             ),
             **({"replay_id": request.replay_id} if request.replay_id else {}),
-            "summary": "",
+            "summary": previous,
+            "context": ctx,
+            "memory": MemoryInfo(turn=ctx.turn + 1),
             "retrieved_chunks": [],
             "tool_results": [],
             "citations": [],
             "refused": False,
             "step_count": 0,
+            "llm": ModelTrace(),
             "token_usage": TokenUsage(),
             "latency": LatencyBreakdown(),
         }
@@ -192,7 +225,7 @@ class ChatService:
         request: ChatRequest,
         response: ChatResponse,
         *,
-        summary: str = "",
+        state: AgentState,
     ) -> None:
         sessions = SessionRepository(db)
         report = response.diagnosis
@@ -220,8 +253,12 @@ class ChatService:
             response.session_id, "user", "[实时采样]" if request.target_id else request.message
         )
         await sessions.append_message(response.session_id, "assistant", response.answer)
-        if summary:
-            await sessions.save_summary(response.session_id, summary)
+        if self.settings.dbpilot_memory:
+            response.memory.saved = await sessions.save_summary(
+                response.session_id, remember(state, self.settings), previous=state["summary"]
+            )
+        else:
+            response.memory.saved = False
 
     def _to_response(
         self,
@@ -244,6 +281,8 @@ class ChatService:
             citations=result.get("citations") or [],
             refused=bool(result.get("refused")),
             error_code=result.get("error"),
+            memory=result["memory"],
+            llm=result.get("llm") or ModelTrace(),
             token_usage=result.get("token_usage") or TokenUsage(),
             latency=result.get("latency") or LatencyBreakdown(),
         )

@@ -3,6 +3,10 @@
 import os
 
 os.environ["APP_ENV"] = "testing"
+os.environ["DBPILOT_MEMORY"] = "true"
+os.environ["DBPILOT_AGENT"] = "false"
+os.environ["DBPILOT_LLM"] = "false"
+os.environ["DBPILOT_LLM_LIVE"] = "false"
 os.environ["DBPILOT_LIVE"] = "false"
 os.environ["DOMAIN"] = "dbpilot"
 os.environ["DBPILOT_BACKEND"] = "offline"

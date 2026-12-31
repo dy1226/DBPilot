@@ -15,6 +15,9 @@ TOOLS = {
 }
 
 
+EXTRA = {"mysql": "mysql.lock_summary", "redis": "redis.latency_summary"}
+
+
 def load_replays() -> dict[ReplayId, Scenario]:
     path = Path("datasets/dbpilot/scenarios/replays.json")
     return TypeAdapter(dict[ReplayId, Scenario]).validate_json(path.read_bytes())
@@ -36,7 +39,11 @@ class ReplayTool(Tool):
     async def execute(self, parsed: BaseModel, context: ToolContext) -> ToolResult:
         assert isinstance(parsed, ReplayInput)
         case = self.cases[parsed.replay_id]
-        sample = case.samples.get(self.name) if self.name in TOOLS[case.component] else None
+        sample = (
+            case.samples.get(self.name)
+            if self.name in (*TOOLS[case.component], EXTRA[case.component])
+            else None
+        )
         return ToolResult(name=self.name, success=bool(sample), output=dict(sample or {}))
 
 
@@ -45,4 +52,6 @@ def replay_registry(cases: dict[ReplayId, Scenario]) -> ToolRegistry:
     for names in TOOLS.values():
         for name in names:
             registry.register(ReplayTool(name, cases))
+    for name in EXTRA.values():
+        registry.register(ReplayTool(name, cases))
     return registry

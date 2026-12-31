@@ -20,7 +20,20 @@ class Settings(BaseSettings):
     )
 
     domain: Literal["dbpilot"] = "dbpilot"
+    dbpilot_memory: bool = True
+    dbpilot_memory_window: int = Field(default=4, ge=1, le=8)
+    dbpilot_memory_ttl: int = Field(default=1800, ge=1, le=86400)
+    dbpilot_observation_ttl: int = Field(default=120, ge=1, le=3600)
+    dbpilot_agent: bool = False
+    dbpilot_agent_max_rounds: int = Field(default=5, ge=1, le=5)
+    dbpilot_agent_max_tools: int = Field(default=8, ge=1, le=8)
+    dbpilot_agent_max_plans: int = Field(default=2, ge=0, le=5)
+    dbpilot_agent_timeout: float = Field(default=60.0, gt=0, le=180)
+    dbpilot_llm: bool = False
+    dbpilot_llm_live: bool = False
     dbpilot_live: bool = False
+    dbpilot_shoplab: bool = False
+    dbpilot_shoplab_digest: bool = False
     dbpilot_live_token: SecretStr = SecretStr("")
     dbpilot_mysql_port: int = Field(default=13306, ge=1, le=65535)
     dbpilot_mysql_password: SecretStr = SecretStr("")
@@ -40,9 +53,9 @@ class Settings(BaseSettings):
 
     deepseek_api_key: SecretStr = SecretStr("")
     deepseek_base_url: str = "https://api.deepseek.com"
-    deepseek_model: str = "deepseek-chat"
-    llm_timeout_seconds: float = 30.0
-    llm_max_retries: int = 3
+    deepseek_model: str = "deepseek-flash"
+    llm_timeout_seconds: float = Field(default=30.0, gt=0)
+    llm_max_retries: int = Field(default=3, ge=1, le=5)
 
     embedding_api_key: SecretStr = SecretStr("")
     embedding_base_url: str = ""

@@ -28,6 +28,10 @@ class CapabilitiesResponse(BaseModel):
     vector_store: str
     retriever: str
     reranker: str
+    memory: bool = True
+    agent: bool = False
+    shoplab: bool = False
+    llm_live: bool = False
     llm: str
     degraded: bool
     index_version: str | None = None

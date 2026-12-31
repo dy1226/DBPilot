@@ -6,7 +6,7 @@ from typing import Literal
 from pydantic import BaseModel, NonNegativeInt
 
 TargetId = Literal["orders-lab", "cache-lab"]
-ReplayId = Literal["A", "B", "C", "D"]
+ReplayId = Literal["A", "B", "C", "D", "E", "F"]
 
 
 class Scenario(BaseModel):
@@ -25,7 +25,26 @@ class Observation(BaseModel):
     values: dict[str, NonNegativeInt]
 
 
+class CheckStep(BaseModel):
+    guide: str
+    selected_by: Literal["rules", "model", "fallback"]
+    tools: list[str]
+    finding: str
+    start: datetime | None
+    end: datetime
+    missing: list[str]
+    summary: str
+
+
+class AgentTrace(BaseModel):
+    steps: list[CheckStep] = []
+    plans: int = 0
+    tool_calls: int = 0
+    stop: str = ""
+
+
 class Diagnosis(BaseModel):
+    agent: AgentTrace | None = None
     source: Literal["replay", "live"] = "replay"
     run_id: str | None = None
     replay_id: ReplayId | None = None
@@ -44,6 +63,14 @@ class Diagnosis(BaseModel):
         "slow_commands",
         "no_signal",
         "expiration",
+        "hot_inventory",
+        "slow_sql",
+        "full_scan",
+        "cache_avalanche",
+        "cache_breakdown",
+        "cache_penetration",
+        "connection_pressure",
+        "redis_unavailable",
     ]
     confidence: Literal["likely", "unknown", "observed"]
     missing: list[str]

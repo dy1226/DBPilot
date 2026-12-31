@@ -2,6 +2,9 @@
 
 from prometheus_client import Counter, Histogram
 
+LLM_TOKENS = Counter("dbpilot_llm_tokens_total", "Provider-reported tokens", ["stage", "kind"])
+LLM_CALLS = Counter("dbpilot_llm_calls_total", "Logical model requests", ["stage", "status"])
+
 REQUESTS = Counter(
     "dbpilot_requests_total",
     "Chat requests",

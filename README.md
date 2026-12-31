@@ -2,7 +2,7 @@
 
 **面向 MySQL 和 Redis 的只读运维 Agent。** 输入故障现象，DBPilot 会检索排查手册，读取对应的观测数据，并给出判断、缺失证据和下一步建议。
 
-[快速启动](#快速启动) · [系统架构](docs/ARCHITECTURE.md) · [实时联调](docs/DBPilot-M3.md) · [精排实验](docs/DBPilot-M4.md) · [路由评测](docs/DBPilot-M5.md) · [MIT 许可](LICENSE)
+[快速启动](#快速启动) · [M6 模型接入](docs/DBPilot-M6.md) · [M7 多步诊断](docs/DBPilot-M7.md) · [M8 对话记忆](docs/DBPilot-M8.md) · [系统架构](docs/ARCHITECTURE.md) · [实时联调](docs/DBPilot-M3.md) · [精排实验](docs/DBPilot-M4.md) · [路由评测](docs/DBPilot-M5.md) · [MIT 许可](LICENSE)
 
 > 订单服务频繁出现数据库连接超时，但 MySQL 的 CPU 使用率很低，应该先查哪里？
 
@@ -36,6 +36,18 @@ uv run --no-sync python -X utf8 -m scripts.dbpilot_demo
 ```
 
 已有工作区升级时，请移除旧的 `DOMAIN=customer` 配置。若已有旧版索引，执行 `uv run --no-sync python -m scripts.dbpilot_index build` 后重启服务。可选配置见 [.env.example](.env.example)。
+
+## 可选的模型辅助诊断
+
+配置好环境变量 `DEEPSEEK_API_KEY` 后，在 PowerShell 中设置 `$env:DBPILOT_LLM="true"`，再启动服务。选择回放 B，输入「MySQL 连接池好像满了，帮我分析原因」。工作台会先展示本地判断，再逐段展示模型解读、核查建议及 Token 用量。详见 [M6 配置、数据边界与回退](docs/DBPilot-M6.md)。
+
+## 多步诊断与工具调用
+
+启动前在 PowerShell 设置 `$env:DBPILOT_AGENT="true"`，工作台会增加 E、F 两个场景。回放 E 从连接池检查转到锁等待，回放 F 从淘汰与过期检查转到慢日志。展开每轮记录可查看采样时间、工具和证据。只开启此开关使用本地规则，同时启用 M6 可让模型选择下一项检查。详见 [M7 演示和预算设置](docs/DBPilot-M7.md)。
+
+## 连续追问
+
+默认开启对话记忆。选回放 B 诊断后试试「那应该怎么解决？」或「刚才连接池等待人数是多少？」。系统会标明引用的轮次。发送「再查一次」会重新执行最近的查询或诊断。切换场景或点击「新对话」即可开始新的会话。API 调用方可复用 session_id，实时请求仍须逐次鉴权。见 [M8 使用说明](docs/DBPilot-M8.md)。
 
 ## 系统架构
 
@@ -72,7 +84,7 @@ uv run --no-sync python -X utf8 -m scripts.dbpilot_demo
 | 检索 | 默认采用哈希向量和词项重排，可选 BGE 与 Qdrant | [索引、发布与回滚](docs/DBPilot-M2.md) |
 | 实时诊断 | 本机实验覆盖连接池等待、行锁冲突、自然过期与慢日志 | [MySQL 和 Redis 联调](docs/DBPilot-M3.md) |
 | BGE 精排 | 18 道合成测试题上，RRF 的 Recall@5 为 14/18，加入原始精排后为 17/18。分类头微调后仍为 17/18，保留原模型 | [训练流程](docs/DBPilot-M4.md) · [逐题结果](docs/DBPilot-M4-results.json) |
-| 意图路由 | 36 道合成测试题上，规则和 DeepSeek 的 Macro-F1 分别为 1.000 和 0.972。服务使用规则，已生成指令数据，未训练 QLoRA | [路由与压测](docs/DBPilot-M5.md) · [错误样例](docs/DBPilot-M5-results.json) |
+| 意图路由 | 36 道合成测试题上，规则和 DeepSeek 的 Macro-F1 分别为 1.000 和 0.972。默认使用规则，已生成指令数据，未训练 QLoRA | [路由与压测](docs/DBPilot-M5.md) · [错误样例](docs/DBPilot-M5-results.json) |
 
 这些结果来自小规模合成样本和本地实验。各阶段语料和题集不同，数据不能直接用于推断生产准确率或吞吐量。
 
@@ -87,7 +99,7 @@ uv run --no-sync python -m pytest -q --cov=app --cov=eval --cov-fail-under=70
 
 [服务代码](app/) · [工作台](app/console/) · [数据集](datasets/dbpilot/) · [实验脚本](scripts/) · [测试](tests/) · [开发路线](docs/DBPilot-plan.md)
 
-**使用边界**　实时采样默认关闭。启用后只连接本机预设实验目标，使用共享实验令牌。系统没有生产级多租户鉴权，请将服务绑定到回环地址。在线诊断不调用外部大模型，只有显式运行路由对照实验才会向配置的模型服务发送合成问题。
+**使用边界**　实时采样默认关闭。启用后只连接本机预设实验目标，使用共享实验令牌。系统没有生产级多租户鉴权，请将服务绑定到回环地址。默认关闭在线模型。启用后，问题和回放证据可能发送给配置的模型服务。实时请求还需要单独开启 DBPILOT_LLM_LIVE 才会使用模型。请勿输入敏感信息。
 
 ## 许可与致谢
 

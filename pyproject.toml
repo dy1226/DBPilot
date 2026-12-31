@@ -42,6 +42,7 @@ rerank = [
     "modelscope>=1.20.0,<2",
 ]
 live = [
+    "pymysql>=1.1,<2",
     "aiomysql>=0.2,<0.4",
     "cryptography>=44",
 ]
@@ -52,9 +53,10 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.package-data]
 app = ["console/*"]
+shoplab = ["schema.sql", "web/*"]
 
 [tool.setuptools.packages.find]
-include = ["app*", "eval*"]
+include = ["app*", "eval*", "shoplab*"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

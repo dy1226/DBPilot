@@ -41,4 +41,12 @@ b{display:block;font:600 23px/1.5 Consolas,monospace;color:#edf6ff}
 .warn,#status:not(:empty){color:#ffd290}
 details{border-top:1px solid var(--line);padding:12px 0 0;margin-top:17px}
 summary{cursor:pointer;color:var(--mint)}
+.lab-link{color:var(--mint)}nav code{overflow-wrap:anywhere}
 @media(max-width:760px){main{display:block;padding:20px 0}nav{margin-bottom:25px}#cases{grid-template-columns:1fr 1fr}#cases button{padding:10px;font-size:13px}header span{display:none}.panel,form{padding:14px}.steps span{font-size:12px}#go{padding:10px}#target{font-size:12px}}
+.conversation{justify-content:space-between}
+#newchat,#prompts button{font-size:13px;padding:6px 11px;border-radius:20px;color:var(--mint)}
+#prompts:not([hidden]){display:flex;flex-wrap:wrap;gap:7px;margin:12px 0 20px}
+#previous summary{overflow-wrap:anywhere}
+#previous>details>summary{font-size:14px;color:var(--dim)}
+#previous>details[open]>summary{color:var(--mint)}
+#results code{display:block}

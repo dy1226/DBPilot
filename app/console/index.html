@@ -15,11 +15,20 @@
 <label>报告编号<input id="run" placeholder="run_…"></label><button id="fetch">查阅实时报告</button>
 </section>
 <p id="note">四组固定观测，可对比相同症状下的不同结论。</p>
+<p id="model">正在检查模型配置，请勿输入敏感信息。</p>
+<details><summary>业务实验室与诊断评测</summary>
+<p>在本机 DBPilot 目录运行 <code>python -m shoplab.cli console</code>，启动隔离实例后即可打开。</p>
+<a class="lab-link" href="http://127.0.0.1:28000/" rel="noopener noreferrer" target="_blank">打开本地实验室 ↗</a></details>
 </nav>
-<article><small>02　/　诊断请求</small>
+<article><div class="bar conversation"><small id="turn">02　/　诊断请求</small><button id="newchat" type="button">＋ 新对话</button></div>
 <form><textarea aria-label="诊断问题" maxlength="4000" rows="2" required></textarea>
 <div class="bar"><span id="target"></span><button id="go">开始分析　↗</button></div></form>
+<div id="prompts" hidden>
+<button type="button">那应该怎么解决？</button><button type="button">判断依据是什么？</button>
+<button type="button">还缺哪些证据？</button><button type="button">总结一下</button><button type="button">再查一次</button>
+</div>
 <div class="steps"><span>意图识别</span><span>检索手册</span><span>采集观测</span><span>证据判断</span></div>
 <div role="status" id="status"></div>
 <div id="results" aria-live="polite"></div>
+<div id="previous"></div>
 </article></main></body></html>

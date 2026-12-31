@@ -10,7 +10,7 @@ from sse_starlette.sse import EventSourceResponse
 
 from app.api.dependencies import get_container
 from app.core.exceptions import InvalidRequestError, UnauthorizedError
-from app.repositories.models import DiagnosisRun, ObservationRow
+from app.repositories.models import DiagnosisRun, ObservationRow, SessionRow
 from app.schemas.chat import ChatRequest, ChatResponse
 from app.services.container import AppContainer
 
@@ -87,6 +87,13 @@ async def chat_stream(
     """Answer one turn as an SSE stream of node, token and answer events."""
 
     authorize_payload(payload, request, container)
+
+    # Return HTTP 401 before the SSE response headers are sent. The service checks again.
+    if payload.session_id:
+        async with container.session_factory() as db:
+            row = await db.get(SessionRow, payload.session_id)
+            if row is not None and row.user_id != payload.user_id:
+                raise UnauthorizedError("Session owner mismatch")
 
     async def events():
         async for item in container.chat_service.stream(payload, trace_id=request.state.trace_id):

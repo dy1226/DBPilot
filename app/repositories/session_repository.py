@@ -1,6 +1,6 @@
 """Conversation session and message persistence."""
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import UnauthorizedError
@@ -39,8 +39,12 @@ class SessionRepository:
         if row is not None:
             row.updated_at = utcnow()
 
-    async def save_summary(self, session_id: str, summary: str) -> None:
-        row = await self._session.get(SessionRow, session_id)
-        if row is not None:
-            row.summary = summary
-            row.updated_at = utcnow()
+    async def save_summary(self, session_id: str, summary: str, *, previous: str) -> bool:
+        """Compare-and-set so a slower turn cannot overwrite a newer checkpoint."""
+        result = await self._session.execute(
+            update(SessionRow)
+            .where(SessionRow.session_id == session_id, SessionRow.summary == previous)
+            .values(summary=summary, updated_at=utcnow())
+            .returning(SessionRow.session_id)
+        )
+        return result.scalar_one_or_none() is not None

@@ -72,6 +72,16 @@ async def capabilities(
         vector_store=vector_store,
         retriever=retriever,
         reranker=reranker,
-        llm="offline",
-        degraded=False,
+        memory=container.settings.dbpilot_memory,
+        agent=container.settings.dbpilot_agent,
+        shoplab=container.settings.dbpilot_shoplab
+        and container.settings.dbpilot_live
+        and container.settings.dbpilot_agent,
+        llm_live=bool(
+            container.chat_service.assistant.client and container.settings.dbpilot_llm_live
+        ),
+        llm=container.settings.deepseek_model
+        if container.settings.dbpilot_llm and container.settings.llm_configured
+        else "offline",
+        degraded=container.settings.dbpilot_llm and not container.settings.llm_configured,
     )

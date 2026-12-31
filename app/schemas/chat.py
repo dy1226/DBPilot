@@ -5,8 +5,9 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from app.core.enums import IntentLabel, QueryComplexity, RetrievalStrategy
-from app.schemas.common import LatencyBreakdown, TokenUsage
+from app.schemas.common import LatencyBreakdown, ModelTrace, TokenUsage
 from app.schemas.diagnosis import Diagnosis, ReplayId, TargetId
+from app.schemas.memory import MemoryInfo
 from app.schemas.retrieval import Citation
 
 
@@ -38,5 +39,7 @@ class ChatResponse(BaseModel):
     pending_action: None = None
     refused: bool = False
     error_code: str | None = None
+    memory: MemoryInfo = Field(default_factory=MemoryInfo)
+    llm: ModelTrace = Field(default_factory=ModelTrace)
     token_usage: TokenUsage = Field(default_factory=TokenUsage)
     latency: LatencyBreakdown = Field(default_factory=LatencyBreakdown)

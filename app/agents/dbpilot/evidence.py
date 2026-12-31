@@ -66,10 +66,10 @@ def evaluate(
                 report.finding = "eviction"
                 summary += "内存淘汰可能影响命中率。"
                 report.next_step = "核对内存水位、淘汰策略和热点变化。"
-            elif live and expired:
+            elif (live or guide == "redis_memory") and expired:
                 report.finding = "expiration"
                 report.next_step = "检查 TTL 分布和未命中变化，过期不等同于容量淘汰。"
-            elif live:
+            elif live or guide == "redis_memory":
                 report.finding = "no_signal"
                 report.next_step = "本窗口未观察到过期或淘汰，请核对访问分布。"
             else:
@@ -101,7 +101,7 @@ def evaluate(
                 summary += "更可能是应用连接池耗尽，尚不能断言连接泄漏。"
                 report.next_step = "检查连接持有时长、慢事务和归还路径。"
             elif (
-                live
+                (live or guide == "mysql_connections")
                 and db["connected"] < db["limit"]
                 and not db["rejected_delta"]
                 and not pool["waiters"]
@@ -115,8 +115,8 @@ def evaluate(
         report.confidence = "likely"
     else:
         summary += "缺少" + "、".join(missing) + "。"
+    if report.finding in ("no_signal", "slow_commands", "lock_wait", "expiration"):
+        report.confidence = "observed"
     if live:
-        if report.finding in ("no_signal", "slow_commands", "lock_wait", "expiration"):
-            report.confidence = "observed"
         return report, f"【本地实时采样 · {case.target}】{summary}{report.next_step}"
     return report, f"【模拟回放 {replay_id} · {case.target}】{summary}{report.next_step}"
